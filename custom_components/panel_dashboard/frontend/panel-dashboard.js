@@ -238,7 +238,7 @@
   function goToView(target, direction) {
     navigateTo(viewUrl(target));
     setTimeout(() => {
-      const el = huiRoot()?.shadowRoot?.querySelector("#view");
+      const el = currentViewEl(viewContainer()); // the view, not its background
       el?.animate?.(
         [
           { transform: `translateX(${direction * 48}px)`, opacity: 0.4 },
@@ -312,8 +312,21 @@
   const viewContainer = () => huiRoot()?.shadowRoot?.getElementById("view") || null;
   function currentViewEl(container) {
     if (!container) return null;
-    const kids = [...container.children].filter((el) => el.tagName !== "HUI-VIEW-BACKGROUND");
-    return kids[kids.length - 1] || null;
+    const kids = [...container.children];
+    const views = kids.filter((el) => el.tagName === "HUI-VIEW");
+    if (views.length) return views[views.length - 1];
+    const rest = kids.filter((el) => el.tagName !== "HUI-VIEW-BACKGROUND");
+    return rest[rest.length - 1] || null;
+  }
+
+  // Panel moves the view elements themselves, never the container, so the
+  // dashboard's own background (hui-view-background) stays put behind both.
+  function setX(el, x, transition) {
+    if (!el) return;
+    el.style.transition = transition || "";
+    el.style.transform = x === null ? "" : `translateX(${x}px)`;
+    el.style.willChange = x === null ? "" : "transform";
+    el.style.animation = x === null ? "" : "none"; // don't let a built-in view animation fight the drag
   }
 
   /** Decide what a sideways drag in `dir` (+1 next, -1 previous) does. */
@@ -346,9 +359,8 @@
       pending: null,
       fromUrl: location.pathname + location.search,
     };
-    if (!container) return null;
-    container.style.willChange = "transform";
-    if (plan.kind !== "film" || !oldEl) {
+    if (!container || !oldEl) return null;
+    if (plan.kind !== "film") {
       if (plan.kind === "film") f.kind = "jump"; // can't film it: plain switch on release
       f.target = plan.target;
       return f;
@@ -371,12 +383,15 @@
       return;
     }
     if (f.swapped || !el || el === f.oldEl) return;
-    // The new view is in; put the old one back on screen beside it.
+    // The new view is in; put the old one back on screen beside it. The ghost is
+    // transparent so the dashboard background shows through, as it does for the new view.
+    f.newEl = el;
+    lastEvent = `film: ${f.oldEl.tagName.toLowerCase()} → ${el.tagName.toLowerCase()}`;
+    setX(f.oldEl, null);
     const ghost = document.createElement("div");
     ghost.style.cssText =
       "position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;z-index:2;" +
-      "pointer-events:none;will-change:transform;" +
-      "background:var(--lovelace-background, var(--primary-background-color));";
+      "pointer-events:none;will-change:transform;background:transparent;";
     const holder = document.createElement("div");
     holder.style.cssText = `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;`;
     holder.appendChild(f.oldEl);
@@ -390,13 +405,14 @@
     if (f.pending !== null) settleFilm(f, f.pending);
   }
 
-  function paintFilm(f) {
+  function paintFilm(f, transition) {
     const x = f.dx;
     if (f.kind === "film" && f.swapped) {
-      f.container.style.transform = `translateX(${x + f.dir * f.width}px)`;
-      f.ghost.style.transform = `translateX(${x}px)`;
+      // Old view at x, new view one screen-width beside it: one strip.
+      setX(f.ghost, x, transition);
+      setX(f.newEl, x + f.dir * f.width, transition);
     } else {
-      f.container.style.transform = `translateX(${x}px)`;
+      setX(f.oldEl, x, transition);
     }
   }
 
@@ -409,11 +425,8 @@
   }
 
   function animateFilm(f, x, done) {
-    const t = `transform ${SETTLE_MS}ms ${EASE}`;
-    f.container.style.transition = t;
-    if (f.ghost) f.ghost.style.transition = t;
     f.dx = x;
-    paintFilm(f);
+    paintFilm(f, `transform ${SETTLE_MS}ms ${EASE}`);
     setTimeout(done, SETTLE_MS + 20);
   }
 
@@ -441,7 +454,6 @@
       // Spring back, then return to the original view (HA re-attaches it).
       animateFilm(f, 0, () => {
         f.phase = "restore";
-        f.container.style.transition = "";
         navigateTo(f.fromUrl);
         f.fallback = setTimeout(() => endFilm(f), 800);
       });
@@ -453,7 +465,8 @@
     f.observer?.disconnect();
     if (f.holder && f.oldEl?.parentNode === f.holder) f.holder.removeChild(f.oldEl);
     f.ghost?.remove();
-    for (const prop of ["transform", "transition", "willChange"]) f.container.style[prop] = "";
+    setX(f.oldEl, null);
+    setX(f.newEl, null);
     if (film === f) film = null;
   }
 

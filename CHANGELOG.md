@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — 2026-12-01
+
+- Film strip: slide the views themselves rather than their container, so the incoming view travels attached to the outgoing one instead of sitting still underneath.
+- The outgoing view is now transparent, so your dashboard background shows behind both views (it was a plain grey theme colour). The background stays still while the views slide.
+- Built-in view animations are switched off while a swipe is in progress.
+
 ## 0.2.0 — 2026-12-01
 
 - Film-strip swiping: the current and next view move together with your finger, then lock in or spring back on release. Flicks count too. The last view stretches and bounces back.
