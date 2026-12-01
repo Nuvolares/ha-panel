@@ -319,8 +319,25 @@
     return rest[rest.length - 1] || null;
   }
 
-  // Panel moves the view elements themselves, never the container, so the
-  // dashboard's own background (hui-view-background) stays put behind both.
+  /** Snapshot of how the dashboard background looks right now (resolved values). */
+  function captureBackground(container) {
+    const bg = container?.querySelector(":scope > hui-view-background");
+    const source = bg || container;
+    if (!source) return "";
+    const cs = getComputedStyle(source);
+    const props = [
+      ["background-color", cs.backgroundColor],
+      ["background-image", cs.backgroundImage],
+      ["background-size", cs.backgroundSize],
+      ["background-position", cs.backgroundPosition],
+      ["background-repeat", cs.backgroundRepeat],
+      ["opacity", bg ? cs.opacity : "1"],
+    ];
+    return props.map(([k, v]) => `${k}:${v};`).join("");
+  }
+
+  // A frame = cards + background. The incoming frame is HA's whole view container
+  // (it holds both); the outgoing frame is a ghost with a copy of the background.
   function setX(el, x, transition) {
     if (!el) return;
     el.style.transition = transition || "";
@@ -366,6 +383,9 @@
       return f;
     }
     f.rect = oldEl.getBoundingClientRect();
+    f.background = captureBackground(container);
+    // Page colour behind the frames, should any gap show between them.
+    f.pageBg = getComputedStyle(huiRoot()).getPropertyValue("--primary-background-color") || "";
     f.observer = new MutationObserver(() => onContainerChange(f));
     f.observer.observe(container, { childList: true });
     f.fallback = setTimeout(() => {
@@ -383,17 +403,22 @@
       return;
     }
     if (f.swapped || !el || el === f.oldEl) return;
-    // The new view is in; put the old one back on screen beside it. The ghost is
-    // transparent so the dashboard background shows through, as it does for the new view.
+    // The new view is in; put the old one back on screen beside it, on its own
+    // copy of the background, so it moves as one frame.
     f.newEl = el;
     lastEvent = `film: ${f.oldEl.tagName.toLowerCase()} → ${el.tagName.toLowerCase()}`;
-    setX(f.oldEl, null);
     const ghost = document.createElement("div");
     ghost.style.cssText =
       "position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;z-index:2;" +
-      "pointer-events:none;will-change:transform;background:transparent;";
+      `pointer-events:none;will-change:transform;background:${f.pageBg || "transparent"};`;
+    const backdrop = document.createElement("div");
+    backdrop.style.cssText = `position:absolute;top:0;left:0;width:100%;height:100%;${f.background}`;
+    ghost.appendChild(backdrop);
     const holder = document.createElement("div");
-    holder.style.cssText = `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;`;
+    // Same layout HA gives views inside its container (a flex column).
+    holder.style.cssText =
+      `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;` +
+      "display:flex;flex-direction:column;";
     holder.appendChild(f.oldEl);
     ghost.appendChild(holder);
     (huiRoot()?.shadowRoot || document.body).appendChild(ghost);
@@ -408,11 +433,11 @@
   function paintFilm(f, transition) {
     const x = f.dx;
     if (f.kind === "film" && f.swapped) {
-      // Old view at x, new view one screen-width beside it: one strip.
+      // Old frame at x, new frame one screen-width beside it: one strip.
       setX(f.ghost, x, transition);
-      setX(f.newEl, x + f.dir * f.width, transition);
+      setX(f.container, x + f.dir * f.width, transition);
     } else {
-      setX(f.oldEl, x, transition);
+      setX(f.container, x, transition);
     }
   }
 
@@ -465,8 +490,7 @@
     f.observer?.disconnect();
     if (f.holder && f.oldEl?.parentNode === f.holder) f.holder.removeChild(f.oldEl);
     f.ghost?.remove();
-    setX(f.oldEl, null);
-    setX(f.newEl, null);
+    setX(f.container, null);
     if (film === f) film = null;
   }
 

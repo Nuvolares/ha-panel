@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 — 2026-12-01
+
+- Film strip, done properly: each view moves as one frame together with its own background. The incoming frame is Home Assistant's whole view container (cards and background), and the outgoing frame carries a copy of the dashboard background as it looked when the drag started.
+
 ## 0.2.1 — 2026-12-01
 
 - Film strip: slide the views themselves rather than their container, so the incoming view travels attached to the outgoing one instead of sitting still underneath.
