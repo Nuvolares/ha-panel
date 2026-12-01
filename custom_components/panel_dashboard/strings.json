@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up Panel",
-        "description": "Panel adds a dashboard for wall tablets. It shows the same cards as your source dashboard, with no sidebar or top bar. Swipe left or right to move between views, and swipe right once more on the first view to show the sidebar.",
+        "description": "Panel adds a dashboard for wall tablets. It shows the same cards as your source dashboard, with no sidebar or top bar. Swipe left or right to move between views, and swipe right once more on the first view to show the sidebar. After setup, refresh the browser (on the tablet too) so Panel takes effect.",
         "data": {
           "title": "Dashboard title",
           "url_path": "Dashboard URL",

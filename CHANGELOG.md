@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-01
+
+- Add a `?panel_debug` status overlay.
+- Find the dashboard more robustly.
+- Hide the sidebar using current Home Assistant's `--ha-sidebar-width` variable.
+- Setup text and README now say to refresh the browser after setup.
+
 ## 0.1.0 — 2026-12-01
 
 - First version: a mirrored dashboard with no sidebar or top bar, swipe navigation between views, a swipe-to-show sidebar on the first view, and a configurable return to the first view when idle.

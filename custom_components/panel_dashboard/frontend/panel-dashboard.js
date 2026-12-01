@@ -25,6 +25,38 @@
   let gesture = null;
   let lastTouchAt = 0;
   const disabled = new URLSearchParams(location.search).has("nopanel");
+  const debug = new URLSearchParams(location.search).has("panel_debug");
+  let lastEvent = "none yet";
+  let initState = "starting";
+
+  console.info("Panel: script loaded");
+
+  // ?panel_debug shows what Panel sees, for troubleshooting on a tablet.
+  function renderDebug() {
+    if (!debug) return;
+    let box = document.getElementById("panel-dashboard-debug");
+    if (!box) {
+      box = document.createElement("pre");
+      box.id = "panel-dashboard-debug";
+      box.style.cssText =
+        "position:fixed;right:8px;bottom:8px;z-index:99999;margin:0;padding:8px 10px;" +
+        "font:12px/1.4 monospace;color:#fff;background:rgba(0,0,0,.75);border-radius:8px;" +
+        "pointer-events:none;white-space:pre";
+      document.body.appendChild(box);
+    }
+    const list = cfg ? views() : [];
+    const idleLeft = cfg?.idle_timeout
+      ? Math.max(0, Math.round(cfg.idle_timeout - (Date.now() - lastActivity) / 1000))
+      : "off";
+    box.textContent = [
+      `Panel ${cfg?.version || ""}  init: ${initState}`,
+      `dashboard: /${cfg?.url_path ?? "?"}  here: ${onDashboard()}  active: ${active()}`,
+      `main: ${!!main()}  hui-root: ${!!huiRoot()}  edit: ${editMode()}`,
+      `views: ${list.map((v) => v.path).join(", ") || "-"}  current: ${currentPosition(list)}`,
+      `sidebar shown: ${sidebarShown}  idle in: ${idleLeft}s`,
+      `last gesture: ${lastEvent}`,
+    ].join("\n");
+  }
 
   // ---- Finding Home Assistant's elements -------------------------------
   const haRoot = () => document.querySelector("home-assistant");
@@ -42,7 +74,28 @@
     }
     return panel;
   }
-  const huiRoot = () => lovelacePanel()?.shadowRoot?.querySelector("hui-root") || null;
+  /** Search through shadow roots for the first element matching `selector`. */
+  function deepFind(root, selector, depth = 0) {
+    if (!root || depth > 12) return null;
+    const hit = root.querySelector(selector);
+    if (hit) return hit;
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot) {
+        const found = deepFind(el.shadowRoot, selector, depth + 1);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  let cachedRoot = null;
+  function huiRoot() {
+    const direct = lovelacePanel()?.shadowRoot?.querySelector("hui-root");
+    if (direct) return direct;
+    if (cachedRoot?.isConnected) return cachedRoot;
+    cachedRoot = deepFind(main()?.shadowRoot, "hui-root");
+    return cachedRoot;
+  }
 
   const onDashboard = () => !!cfg && location.pathname.split("/")[1] === cfg.url_path;
   const editMode = () => !!huiRoot()?.lovelace?.editMode;
@@ -52,7 +105,12 @@
   // Adopted stylesheets sort after Lit's own, so ties go to us.
   const CSS = {
     main: `
-      :host ha-drawer { --mdc-drawer-width: 0px !important; }
+      :host {
+        --ha-sidebar-width: 0px !important;
+        --ha-top-app-bar-width: 100% !important;
+        --mdc-drawer-width: 0px !important;
+      }
+      :host ha-drawer { --mdc-drawer-width: 0px !important; --ha-sidebar-width: 0px !important; }
       :host ha-sidebar { display: none !important; }`,
     drawer: `
       :host .mdc-drawer { display: none !important; }
@@ -156,7 +214,7 @@
     // On narrow screens (or "always hidden" sidebar) the sidebar is a pop-over drawer.
     if (modalSidebar() && !drawer()?.open) {
       (huiRoot() || main())?.dispatchEvent(
-        new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true, detail: {} })
+        new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true, detail: { open: true } })
       );
     }
   }
@@ -208,8 +266,14 @@
   function gestureStart(x, y, ev) {
     lastActivity = Date.now();
     gesture = null;
-    if (!active()) return;
-    if (swipeBlocked(ev.composedPath())) return;
+    if (!active()) {
+      lastEvent = "ignored: Panel not active here";
+      return;
+    }
+    if (swipeBlocked(ev.composedPath())) {
+      lastEvent = huiRoot() ? "ignored: started on a slider/input/scroller" : "ignored: dashboard not found";
+      return;
+    }
     gesture = { x, y, t: Date.now() };
   }
 
@@ -219,7 +283,11 @@
     const dy = y - gesture.y;
     const dt = Date.now() - gesture.t;
     gesture = null;
-    if (dt > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_RATIO * Math.abs(dy)) return;
+    if (dt > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_RATIO * Math.abs(dy)) {
+      lastEvent = `not a swipe (dx ${Math.round(dx)}, dy ${Math.round(dy)}, ${dt} ms)`;
+      return;
+    }
+    lastEvent = `swipe ${dx < 0 ? "left → next" : "right → previous"}`;
     // It was a swipe, not a tap: keep cards from acting on it.
     ev.stopPropagation();
     const swallowClick = (e) => {
@@ -283,6 +351,7 @@
     }
     wasOnDashboard = here;
     applyStyles();
+    renderDebug();
 
     if (!active() || !cfg.idle_timeout) return;
     if (Date.now() - lastActivity < cfg.idle_timeout * 1000) return;
@@ -305,14 +374,23 @@
   }
 
   async function init() {
+    // Keep the debug overlay updating even if start-up stops early.
+    if (debug) setInterval(() => document.body && renderDebug(), 1000);
+    initState = "waiting for Home Assistant";
     const h = await waitForHass();
+    initState = "loading settings";
     try {
       cfg = await h.callWS({ type: "panel_dashboard/config" });
     } catch (err) {
+      initState = `settings failed: ${err?.message || err?.code || err}`;
       console.warn("Panel: couldn't load settings", err);
       return;
     }
-    if (!cfg.enabled) return;
+    if (!cfg.enabled) {
+      initState = "Panel integration not loaded";
+      return;
+    }
+    initState = "running";
 
     if (!cfg.dashboard_exists && h.user.is_admin) {
       // The backend couldn't create the dashboard; do it from an admin browser.

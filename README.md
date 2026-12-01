@@ -17,7 +17,7 @@ Panel mirrors its source dashboard, so you never maintain a second copy: edit yo
 
 **Manual:** copy `custom_components/panel_dashboard` into your `config/custom_components/` folder, then restart.
 
-Then go to **Settings → Devices & services → Add integration → Panel**.
+Then go to **Settings → Devices & services → Add integration → Panel**. Afterwards, **refresh every open Home Assistant browser tab** (and the tablet), because Panel's script only loads with a fresh page.
 
 | Setting | Default | |
 |---|---|---|
@@ -39,6 +39,7 @@ Use either option:
 
 ## Tips
 
+- **Troubleshooting:** open `/wall-panel?panel_debug` to see a small status box showing whether the script is running, which views it found, the idle countdown, and why the last swipe did or didn't count.
 - **Editing:** open `/wall-panel?nopanel` to see the dashboard with its normal sidebar and top bar, or edit the source dashboard directly. Panel is updated either way.
 - **Swipes are ignored on sliders, text fields and horizontally scrolling rows,** so those keep working. To exclude anything else, give the element a `data-panel-noswipe` attribute (in a custom card).
 - **Views:** subviews and views hidden from the current user are skipped when swiping.

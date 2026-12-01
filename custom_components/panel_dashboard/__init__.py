@@ -177,6 +177,7 @@ async def ws_get_config(
         msg["id"],
         {
             "enabled": True,
+            "version": VERSION,
             "url_path": url_path,
             "title": settings[CONF_TITLE],
             "icon": DEFAULT_ICON,
