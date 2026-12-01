@@ -1,0 +1,47 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Panel",
+        "description": "Panel adds a dashboard for wall tablets. It shows the same cards as your source dashboard, with no sidebar or top bar. Swipe left or right to move between views, and swipe right once more on the first view to show the sidebar.",
+        "data": {
+          "title": "Dashboard title",
+          "url_path": "Dashboard URL",
+          "source_dashboard": "Show the cards of",
+          "idle_timeout": "Return to the first view after"
+        },
+        "data_description": {
+          "url_path": "Must contain a hyphen, e.g. wall-panel. The tablet opens /wall-panel.",
+          "source_dashboard": "Panel mirrors this dashboard. Edits you make to it show up on the tablet straight away.",
+          "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off."
+        }
+      }
+    },
+    "error": {
+      "invalid_url_path": "Use lowercase letters, numbers and at least one hyphen (e.g. wall-panel).",
+      "url_path_taken": "A dashboard or page already uses that URL.",
+      "source_is_self": "Panel can't mirror itself."
+    },
+    "abort": {
+      "single_instance_allowed": "Panel is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Panel options",
+        "data": {
+          "source_dashboard": "Show the cards of",
+          "idle_timeout": "Return to the first view after"
+        },
+        "data_description": {
+          "source_dashboard": "Panel mirrors this dashboard.",
+          "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off."
+        }
+      }
+    },
+    "error": {
+      "source_is_self": "Panel can't mirror itself."
+    }
+  }
+}

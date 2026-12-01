@@ -1,0 +1,342 @@
+/*
+ * Panel — turns one dashboard into a wall-tablet view.
+ *
+ * Loaded on every Home Assistant page, but only acts on the Panel dashboard:
+ *  - hides the sidebar and the top bar
+ *  - swipe left/right moves to the next/previous view
+ *  - swipe right on the first view shows the sidebar (swipe left hides it again)
+ *  - after N seconds without a touch: back to the first view, sidebar hidden
+ * Add ?nopanel to the URL to see the dashboard normally (e.g. to edit it).
+ */
+(() => {
+  if (window.__panelDashboardLoaded) return;
+  window.__panelDashboardLoaded = true;
+
+  const SWIPE_MIN_PX = 60;
+  const SWIPE_RATIO = 1.5; // horizontal distance must beat vertical by this much
+  const SWIPE_MAX_MS = 900;
+  const TICK_MS = 500;
+  const NO_SWIPE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "HA-TEXTFIELD", "HA-CODE-EDITOR"]);
+
+  let cfg = null;
+  let sidebarShown = false;
+  let wasOnDashboard = false;
+  let lastActivity = Date.now();
+  let gesture = null;
+  let lastTouchAt = 0;
+  const disabled = new URLSearchParams(location.search).has("nopanel");
+
+  // ---- Finding Home Assistant's elements -------------------------------
+  const haRoot = () => document.querySelector("home-assistant");
+  const hass = () => haRoot()?.hass;
+  const main = () => haRoot()?.shadowRoot?.querySelector("home-assistant-main");
+  const drawer = () => main()?.shadowRoot?.querySelector("ha-drawer");
+
+  function lovelacePanel() {
+    const root = main()?.shadowRoot;
+    if (!root) return null;
+    let panel = root.querySelector("ha-panel-lovelace");
+    if (!panel) {
+      const resolver = root.querySelector("partial-panel-resolver");
+      panel = resolver?.shadowRoot?.querySelector("ha-panel-lovelace") || null;
+    }
+    return panel;
+  }
+  const huiRoot = () => lovelacePanel()?.shadowRoot?.querySelector("hui-root") || null;
+
+  const onDashboard = () => !!cfg && location.pathname.split("/")[1] === cfg.url_path;
+  const editMode = () => !!huiRoot()?.lovelace?.editMode;
+  const active = () => !!cfg?.enabled && !disabled && onDashboard() && !editMode();
+
+  // ---- Styles ------------------------------------------------------------
+  // Adopted stylesheets sort after Lit's own, so ties go to us.
+  const CSS = {
+    main: `
+      :host ha-drawer { --mdc-drawer-width: 0px !important; }
+      :host ha-sidebar { display: none !important; }`,
+    drawer: `
+      :host .mdc-drawer { display: none !important; }
+      :host .mdc-drawer-app-content {
+        margin-left: 0 !important; margin-right: 0 !important;
+        padding-left: 0 !important; padding-right: 0 !important;
+      }`,
+    root: `
+      :host { --header-height: 0px !important; }
+      :host .header { display: none !important; }
+      :host #view {
+        padding-top: env(safe-area-inset-top) !important;
+        min-height: 100vh !important;
+      }`,
+  };
+  const sheets = {};
+  const canAdopt = "adoptedStyleSheets" in Document.prototype && "replaceSync" in CSSStyleSheet.prototype;
+
+  function setStyle(shadow, name, want) {
+    if (!shadow) return;
+    if (canAdopt) {
+      if (!sheets[name]) {
+        sheets[name] = new CSSStyleSheet();
+        sheets[name].replaceSync(CSS[name]);
+      }
+      const has = shadow.adoptedStyleSheets.includes(sheets[name]);
+      if (want && !has) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheets[name]];
+      if (!want && has) shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter((s) => s !== sheets[name]);
+      return;
+    }
+    const id = `panel-dashboard-${name}`;
+    const el = shadow.getElementById(id);
+    if (want && !el) {
+      const style = document.createElement("style");
+      style.id = id;
+      style.textContent = CSS[name];
+      shadow.appendChild(style);
+    }
+    if (!want && el) el.remove();
+  }
+
+  function applyStyles() {
+    const on = active();
+    const hideSidebar = on && !sidebarShown;
+    setStyle(main()?.shadowRoot, "main", hideSidebar);
+    setStyle(drawer()?.shadowRoot, "drawer", hideSidebar);
+    setStyle(huiRoot()?.shadowRoot, "root", on);
+  }
+
+  // ---- Views -------------------------------------------------------------
+  function isVisible(view) {
+    if (view.visible === undefined || view.visible === true) return true;
+    if (view.visible === false) return false;
+    if (Array.isArray(view.visible)) {
+      const userId = hass()?.user?.id;
+      return view.visible.some((cond) => cond?.user === userId);
+    }
+    return true;
+  }
+
+  function views() {
+    const all = huiRoot()?.lovelace?.config?.views || [];
+    return all
+      .map((view, index) => ({ view, index }))
+      .filter(({ view }) => !view.subview && isVisible(view))
+      .map(({ view, index }) => ({ path: view.path != null ? String(view.path) : String(index), index }));
+  }
+
+  /** Position of the current view in views(); 0 if none is in the URL, -1 for subviews. */
+  function currentPosition(list) {
+    const segment = decodeURIComponent(location.pathname.split("/")[2] || "");
+    if (!segment) return 0;
+    return list.findIndex((v) => v.path === segment || String(v.index) === segment);
+  }
+
+  function goToView(target, direction) {
+    const url = `/${cfg.url_path}/${encodeURIComponent(target.path)}${location.search}`;
+    history.replaceState(history.state, "", url);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+    setTimeout(() => {
+      const el = huiRoot()?.shadowRoot?.querySelector("#view");
+      el?.animate?.(
+        [
+          { transform: `translateX(${direction * 48}px)`, opacity: 0.4 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 220, easing: "ease-out" }
+      );
+    }, 30);
+  }
+
+  // ---- Sidebar -----------------------------------------------------------
+  function modalSidebar() {
+    const m = main();
+    return !!m && (m.narrow || hass()?.dockedSidebar === "always_hidden");
+  }
+
+  function showSidebar() {
+    sidebarShown = true;
+    applyStyles();
+    // On narrow screens (or "always hidden" sidebar) the sidebar is a pop-over drawer.
+    if (modalSidebar() && !drawer()?.open) {
+      (huiRoot() || main())?.dispatchEvent(
+        new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true, detail: {} })
+      );
+    }
+  }
+
+  function hideSidebar() {
+    sidebarShown = false;
+    const d = drawer();
+    if (modalSidebar() && d?.open) d.open = false;
+    applyStyles();
+  }
+
+  // ---- Swipes ------------------------------------------------------------
+  function swipeBlocked(path) {
+    const root = huiRoot();
+    if (!root || !path.includes(root)) return true; // only swipes on the dashboard itself
+    for (const node of path) {
+      if (!(node instanceof Element)) continue;
+      if (node === root) break;
+      const tag = node.tagName;
+      if (NO_SWIPE_TAGS.has(tag) || tag.includes("SLIDER")) return true;
+      if (node.getAttribute("role") === "slider" || node.hasAttribute("data-panel-noswipe")) return true;
+      if (node.scrollWidth > node.clientWidth + 2) {
+        const overflowX = getComputedStyle(node).overflowX;
+        if (overflowX === "auto" || overflowX === "scroll") return true;
+      }
+    }
+    return false;
+  }
+
+  function onSwipe(direction /* +1 = next, -1 = previous */) {
+    const list = views();
+    const pos = currentPosition(list);
+    if (direction < 0) {
+      if (pos === 0) {
+        if (!sidebarShown) showSidebar();
+        return;
+      }
+      if (pos > 0) goToView(list[pos - 1], -1);
+      else if (list.length) goToView(list[0], -1); // from a subview, back to the start
+      return;
+    }
+    if (sidebarShown) {
+      hideSidebar();
+      return;
+    }
+    if (pos >= 0 && pos < list.length - 1) goToView(list[pos + 1], 1);
+  }
+
+  function gestureStart(x, y, ev) {
+    lastActivity = Date.now();
+    gesture = null;
+    if (!active()) return;
+    if (swipeBlocked(ev.composedPath())) return;
+    gesture = { x, y, t: Date.now() };
+  }
+
+  function gestureEnd(x, y, ev) {
+    if (!gesture) return;
+    const dx = x - gesture.x;
+    const dy = y - gesture.y;
+    const dt = Date.now() - gesture.t;
+    gesture = null;
+    if (dt > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_RATIO * Math.abs(dy)) return;
+    // It was a swipe, not a tap: keep cards from acting on it.
+    ev.stopPropagation();
+    const swallowClick = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    window.addEventListener("click", swallowClick, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 400);
+    onSwipe(dx < 0 ? 1 : -1);
+  }
+
+  const opts = { capture: true, passive: true };
+  window.addEventListener(
+    "touchstart",
+    (ev) => {
+      lastTouchAt = Date.now();
+      if (ev.touches.length !== 1) {
+        gesture = null;
+        return;
+      }
+      gestureStart(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+    },
+    opts
+  );
+  window.addEventListener(
+    "touchend",
+    (ev) => {
+      lastTouchAt = Date.now();
+      const t = ev.changedTouches[0];
+      if (t) gestureEnd(t.clientX, t.clientY, ev);
+    },
+    { capture: true }
+  );
+  window.addEventListener("touchcancel", () => (gesture = null), opts);
+  window.addEventListener(
+    "mousedown",
+    (ev) => {
+      if (ev.button !== 0 || Date.now() - lastTouchAt < 1000) return;
+      gestureStart(ev.clientX, ev.clientY, ev);
+    },
+    opts
+  );
+  window.addEventListener(
+    "mouseup",
+    (ev) => {
+      if (ev.button !== 0 || Date.now() - lastTouchAt < 1000) return;
+      gestureEnd(ev.clientX, ev.clientY, ev);
+    },
+    { capture: true }
+  );
+  for (const type of ["keydown", "wheel", "mousemove", "scroll"]) {
+    window.addEventListener(type, () => (lastActivity = Date.now()), opts);
+  }
+
+  // ---- Idle return + keeping styles in place -----------------------------
+  function tick() {
+    const here = onDashboard();
+    if (here && !wasOnDashboard) {
+      sidebarShown = false; // arriving fresh: start hidden
+      lastActivity = Date.now();
+    }
+    wasOnDashboard = here;
+    applyStyles();
+
+    if (!active() || !cfg.idle_timeout) return;
+    if (Date.now() - lastActivity < cfg.idle_timeout * 1000) return;
+    lastActivity = Date.now();
+    if (sidebarShown) hideSidebar();
+    const list = views();
+    if (list.length && currentPosition(list) !== 0) goToView(list[0], -1);
+  }
+
+  // ---- Start -------------------------------------------------------------
+  function waitForHass() {
+    return new Promise((resolve) => {
+      const check = () => {
+        const h = hass();
+        if (h?.connection && h.user) resolve(h);
+        else setTimeout(check, 300);
+      };
+      check();
+    });
+  }
+
+  async function init() {
+    const h = await waitForHass();
+    try {
+      cfg = await h.callWS({ type: "panel_dashboard/config" });
+    } catch (err) {
+      console.warn("Panel: couldn't load settings", err);
+      return;
+    }
+    if (!cfg.enabled) return;
+
+    if (!cfg.dashboard_exists && h.user.is_admin) {
+      // The backend couldn't create the dashboard; do it from an admin browser.
+      try {
+        await h.callWS({
+          type: "lovelace/dashboards/create",
+          url_path: cfg.url_path,
+          title: cfg.title,
+          icon: cfg.icon,
+          show_in_sidebar: true,
+          require_admin: false,
+          mode: "storage",
+        });
+        cfg = await h.callWS({ type: "panel_dashboard/config" });
+      } catch (err) {
+        console.warn("Panel: couldn't create the dashboard", err);
+      }
+    }
+
+    window.addEventListener("location-changed", () => setTimeout(applyStyles, 0));
+    window.addEventListener("popstate", () => setTimeout(applyStyles, 0));
+    setInterval(tick, TICK_MS);
+    tick();
+  }
+
+  init();
+})();
