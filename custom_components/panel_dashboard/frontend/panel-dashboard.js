@@ -3,7 +3,8 @@
  *
  * Loaded on every Home Assistant page, but only acts on the Panel dashboard:
  *  - hides the sidebar and the top bar
- *  - swipe left/right moves to the next/previous view
+ *  - swipe left/right moves to the next/previous view, film-strip style:
+ *    the page follows your finger and locks in (or springs back) on release
  *  - swipe right on the first view shows the sidebar (swipe left hides it again)
  *  - after N seconds without a touch: back to the first view, sidebar hidden
  * Add ?nopanel to the URL to see the dashboard normally (e.g. to edit it).
@@ -14,7 +15,6 @@
 
   const SWIPE_MIN_PX = 60;
   const SWIPE_RATIO = 1.5; // horizontal distance must beat vertical by this much
-  const SWIPE_MAX_MS = 900;
   const TICK_MS = 500;
   const NO_SWIPE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "HA-TEXTFIELD", "HA-CODE-EDITOR"]);
 
@@ -227,10 +227,16 @@
     return list.findIndex((v) => v.index === index);
   }
 
-  function goToView(target, direction) {
-    const url = `/${cfg.url_path}/${target.path}${location.search}`;
+  const viewUrl = (target) => `/${cfg.url_path}/${target.path}${location.search}`;
+
+  function navigateTo(url) {
     history.replaceState(history.state, "", url);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+  }
+
+  /** Jump to a view with a short slide-in (used by the idle return). */
+  function goToView(target, direction) {
+    navigateTo(viewUrl(target));
     setTimeout(() => {
       const el = huiRoot()?.shadowRoot?.querySelector("#view");
       el?.animate?.(
@@ -289,28 +295,173 @@
     return null;
   }
 
-  function onSwipe(direction /* +1 = next, -1 = previous */) {
-    const list = views();
-    const pos = currentPosition(list);
-    if (direction < 0) {
-      if (pos === 0) {
-        if (!sidebarShown) showSidebar();
-        return;
-      }
-      if (pos > 0) goToView(list[pos - 1], -1);
-      else if (list.length) goToView(list[0], -1); // from a subview, back to the start
-      return;
-    }
-    if (sidebarShown) {
-      hideSidebar();
-      return;
-    }
-    if (pos >= 0 && pos < list.length - 1) goToView(list[pos + 1], 1);
+  // ---- Film-strip swipe ----------------------------------------------------
+  // Home Assistant only renders the current view. As soon as a drag is clearly
+  // sideways, Panel navigates to the neighbouring view and keeps the outgoing
+  // view on screen in a "ghost" layer beside it, so both move with the finger
+  // like frames on a film strip. On release it either locks in or springs back.
+  const LOCK_PX = 12; // movement before deciding sideways vs. scroll
+  const COMMIT_FRACTION = 0.25; // drag this much of the screen to change view
+  const FLICK_SPEED = 0.45; // ...or flick at least this fast (px/ms)
+  const RUBBER = 0.3; // resistance at the ends
+  const SETTLE_MS = 280;
+  const EASE = "cubic-bezier(0.22, 0.8, 0.25, 1)";
+
+  let film = null;
+
+  const viewContainer = () => huiRoot()?.shadowRoot?.getElementById("view") || null;
+  function currentViewEl(container) {
+    if (!container) return null;
+    const kids = [...container.children].filter((el) => el.tagName !== "HUI-VIEW-BACKGROUND");
+    return kids[kids.length - 1] || null;
   }
 
+  /** Decide what a sideways drag in `dir` (+1 next, -1 previous) does. */
+  function planDrag(dir) {
+    const list = views();
+    const pos = currentPosition(list);
+    if (dir > 0 && sidebarShown) return { kind: "sidebar-close" };
+    if (dir < 0 && pos === 0) return { kind: sidebarShown ? "edge" : "sidebar-open" };
+    let target = null;
+    if (dir > 0 && pos >= 0 && pos < list.length - 1) target = list[pos + 1];
+    if (dir < 0 && pos > 0) target = list[pos - 1];
+    if (dir < 0 && pos === -1 && list.length) target = list[0]; // from a subview
+    return target ? { kind: "film", target } : { kind: "edge" };
+  }
+
+  function startFilm(dir, plan) {
+    const container = viewContainer();
+    const oldEl = currentViewEl(container);
+    const f = {
+      dir,
+      kind: plan.kind,
+      container,
+      oldEl,
+      dx: 0,
+      width: window.innerWidth,
+      ghost: null,
+      holder: null,
+      swapped: false,
+      phase: "drag",
+      pending: null,
+      fromUrl: location.pathname + location.search,
+    };
+    if (!container) return null;
+    container.style.willChange = "transform";
+    if (plan.kind !== "film" || !oldEl) {
+      if (plan.kind === "film") f.kind = "jump"; // can't film it: plain switch on release
+      f.target = plan.target;
+      return f;
+    }
+    f.rect = oldEl.getBoundingClientRect();
+    f.observer = new MutationObserver(() => onContainerChange(f));
+    f.observer.observe(container, { childList: true });
+    f.fallback = setTimeout(() => {
+      if (!f.swapped) endFilm(f); // HA never swapped views: give up quietly
+    }, 1500);
+    navigateTo(viewUrl(plan.target));
+    return f;
+  }
+
+  /** Runs (as a microtask, before paint) whenever HA swaps the view element. */
+  function onContainerChange(f) {
+    const el = currentViewEl(f.container);
+    if (f.phase === "restore") {
+      if (el === f.oldEl) endFilm(f); // old view is back where it belongs
+      return;
+    }
+    if (f.swapped || !el || el === f.oldEl) return;
+    // The new view is in; put the old one back on screen beside it.
+    const ghost = document.createElement("div");
+    ghost.style.cssText =
+      "position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;z-index:2;" +
+      "pointer-events:none;will-change:transform;" +
+      "background:var(--lovelace-background, var(--primary-background-color));";
+    const holder = document.createElement("div");
+    holder.style.cssText = `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;`;
+    holder.appendChild(f.oldEl);
+    ghost.appendChild(holder);
+    (huiRoot()?.shadowRoot || document.body).appendChild(ghost);
+    f.ghost = ghost;
+    f.holder = holder;
+    f.swapped = true;
+    clearTimeout(f.fallback);
+    paintFilm(f);
+    if (f.pending !== null) settleFilm(f, f.pending);
+  }
+
+  function paintFilm(f) {
+    const x = f.dx;
+    if (f.kind === "film" && f.swapped) {
+      f.container.style.transform = `translateX(${x + f.dir * f.width}px)`;
+      f.ghost.style.transform = `translateX(${x}px)`;
+    } else {
+      f.container.style.transform = `translateX(${x}px)`;
+    }
+  }
+
+  function dragFilm(f, rawDx) {
+    // Only move in the direction the drag started; resist at the ends.
+    let dx = f.dir > 0 ? Math.min(0, rawDx) : Math.max(0, rawDx);
+    if (f.kind !== "film") dx *= RUBBER;
+    f.dx = dx;
+    paintFilm(f);
+  }
+
+  function animateFilm(f, x, done) {
+    const t = `transform ${SETTLE_MS}ms ${EASE}`;
+    f.container.style.transition = t;
+    if (f.ghost) f.ghost.style.transition = t;
+    f.dx = x;
+    paintFilm(f);
+    setTimeout(done, SETTLE_MS + 20);
+  }
+
+  function settleFilm(f, commit) {
+    if (f.kind === "film" && !f.swapped) {
+      f.pending = commit; // finish once HA has rendered the new view
+      return;
+    }
+    f.pending = null;
+    f.phase = "settling";
+    if (f.kind !== "film") {
+      animateFilm(f, 0, () => {
+        endFilm(f);
+        if (!commit) return;
+        if (f.kind === "sidebar-open") showSidebar();
+        else if (f.kind === "sidebar-close") hideSidebar();
+        else if (f.kind === "jump") goToView(f.target, f.dir);
+      });
+      return;
+    }
+    if (commit) {
+      // Old view slides out, new view locks in.
+      animateFilm(f, -f.dir * f.width, () => endFilm(f));
+    } else {
+      // Spring back, then return to the original view (HA re-attaches it).
+      animateFilm(f, 0, () => {
+        f.phase = "restore";
+        f.container.style.transition = "";
+        navigateTo(f.fromUrl);
+        f.fallback = setTimeout(() => endFilm(f), 800);
+      });
+    }
+  }
+
+  function endFilm(f) {
+    clearTimeout(f.fallback);
+    f.observer?.disconnect();
+    if (f.holder && f.oldEl?.parentNode === f.holder) f.holder.removeChild(f.oldEl);
+    f.ghost?.remove();
+    for (const prop of ["transform", "transition", "willChange"]) f.container.style[prop] = "";
+    if (film === f) film = null;
+  }
+
+  // ---- Gestures ------------------------------------------------------------
   function gestureStart(x, y, ev) {
     lastActivity = Date.now();
     gesture = null;
+    if (film) return; // still settling the previous swipe
     if (!active()) {
       lastEvent = "ignored: Panel not active here";
       return;
@@ -320,20 +471,42 @@
       lastEvent = `ignored: ${blocked}`;
       return;
     }
-    gesture = { x, y, t: Date.now() };
+    gesture = { x, y, locked: false, samples: [{ x, t: performance.now() }] };
   }
 
-  function gestureEnd(x, y, ev) {
+  function gestureMove(x, y, ev) {
     if (!gesture) return;
+    lastActivity = Date.now();
     const dx = x - gesture.x;
     const dy = y - gesture.y;
-    const dt = Date.now() - gesture.t;
-    gesture = null;
-    if (dt > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_RATIO * Math.abs(dy)) {
-      lastEvent = `not a swipe (dx ${Math.round(dx)}, dy ${Math.round(dy)}, ${dt} ms)`;
-      return;
+    gesture.samples.push({ x, t: performance.now() });
+    if (gesture.samples.length > 6) gesture.samples.shift();
+    if (!gesture.locked) {
+      if (Math.abs(dx) > LOCK_PX && Math.abs(dx) > SWIPE_RATIO * Math.abs(dy)) {
+        gesture.locked = true;
+        const dir = dx < 0 ? 1 : -1;
+        film = startFilm(dir, planDrag(dir));
+        if (!film) {
+          gesture = null;
+          return;
+        }
+        lastEvent = `dragging ${dir > 0 ? "→ next" : "→ previous"} (${film.kind})`;
+      } else if (Math.abs(dy) > LOCK_PX) {
+        gesture = null; // vertical: let the page scroll
+        return;
+      } else {
+        return;
+      }
     }
-    lastEvent = `swipe ${dx < 0 ? "left → next" : "right → previous"}`;
+    if (ev.cancelable) ev.preventDefault(); // no vertical scrolling mid-swipe
+    if (film) dragFilm(film, dx);
+  }
+
+  function gestureEnd(x, ev) {
+    if (!gesture) return;
+    const g = gesture;
+    gesture = null;
+    if (!g.locked || !film) return;
     // It was a swipe, not a tap: keep cards from acting on it.
     ev.stopPropagation();
     const swallowClick = (e) => {
@@ -342,7 +515,22 @@
     };
     window.addEventListener("click", swallowClick, { capture: true, once: true });
     setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 400);
-    onSwipe(dx < 0 ? 1 : -1);
+
+    const dx = x - g.x;
+    const first = g.samples[0];
+    const last = g.samples[g.samples.length - 1];
+    const speed = (last.x - first.x) / Math.max(1, last.t - first.t); // px/ms, negative = left
+    const towards = film.dir > 0 ? -dx : dx; // distance in the drag's direction
+    const flick = film.dir > 0 ? -speed : speed;
+    const needed = film.kind === "film" ? COMMIT_FRACTION * film.width : SWIPE_MIN_PX;
+    const commit = towards > needed || (towards > 30 && flick > FLICK_SPEED);
+    lastEvent = `${film.kind} ${commit ? "locked in" : "sprang back"} (dx ${Math.round(dx)}, ${flick.toFixed(2)} px/ms)`;
+    settleFilm(film, commit);
+  }
+
+  function gestureCancel() {
+    if (gesture?.locked && film) settleFilm(film, false);
+    gesture = null;
   }
 
   const opts = { capture: true, passive: true };
@@ -351,7 +539,7 @@
     (ev) => {
       lastTouchAt = Date.now();
       if (ev.touches.length !== 1) {
-        gesture = null;
+        gestureCancel();
         return;
       }
       gestureStart(ev.touches[0].clientX, ev.touches[0].clientY, ev);
@@ -359,15 +547,23 @@
     opts
   );
   window.addEventListener(
+    "touchmove",
+    (ev) => {
+      const t = ev.touches[0];
+      if (t) gestureMove(t.clientX, t.clientY, ev);
+    },
+    { capture: true, passive: false }
+  );
+  window.addEventListener(
     "touchend",
     (ev) => {
       lastTouchAt = Date.now();
       const t = ev.changedTouches[0];
-      if (t) gestureEnd(t.clientX, t.clientY, ev);
+      if (t) gestureEnd(t.clientX, ev);
     },
     { capture: true }
   );
-  window.addEventListener("touchcancel", () => (gesture = null), opts);
+  window.addEventListener("touchcancel", gestureCancel, opts);
   window.addEventListener(
     "mousedown",
     (ev) => {
@@ -377,10 +573,19 @@
     opts
   );
   window.addEventListener(
+    "mousemove",
+    (ev) => {
+      if (Date.now() - lastTouchAt < 1000) return;
+      if (gesture && !(ev.buttons & 1)) return gestureCancel();
+      gestureMove(ev.clientX, ev.clientY, ev);
+    },
+    { capture: true, passive: false }
+  );
+  window.addEventListener(
     "mouseup",
     (ev) => {
       if (ev.button !== 0 || Date.now() - lastTouchAt < 1000) return;
-      gestureEnd(ev.clientX, ev.clientY, ev);
+      gestureEnd(ev.clientX, ev);
     },
     { capture: true }
   );
@@ -399,7 +604,7 @@
     applyStyles();
     renderDebug();
 
-    if (!active() || !cfg.idle_timeout) return;
+    if (!active() || !cfg.idle_timeout || film || gesture) return;
     if (Date.now() - lastActivity < cfg.idle_timeout * 1000) return;
     lastActivity = Date.now();
     if (sidebarShown) hideSidebar();

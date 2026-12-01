@@ -5,7 +5,7 @@ A Home Assistant integration that turns your dashboard into a wall-tablet view.
 Panel adds a dashboard (`/wall-panel` by default) that shows **the same cards as your default dashboard**, but:
 
 - **No sidebar or top bar.** The cards fill the whole screen.
-- **Swipe to change views.** Swipe left for the next view and right for the previous one.
+- **Swipe to change views, like a film strip.** The page follows your finger with the next view attached beside it. Let go after about a quarter of the screen, or flick, and it locks in; otherwise it springs back. Swipe left for the next view and right for the previous one.
 - **The sidebar shows only when you ask for it.** On the first view, swipe right once more and the sidebar appears. Swipe left to hide it again.
 - **It goes back to the first view when idle.** After a set number of seconds without a touch (60 by default), the tablet returns to the first view and hides the sidebar.
 
