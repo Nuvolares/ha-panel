@@ -175,12 +175,37 @@
   }
 
   /** All views, split into the ones swiping visits and the ones it skips (with why). */
+  const allViews = () => huiRoot()?.lovelace?.config?.views || [];
+
+  /**
+   * Which view Home Assistant shows for a URL segment: the first view whose
+   * path matches or whose position equals the number; view 0 when nothing does.
+   */
+  function resolveIndex(all, segment) {
+    if (!segment) return 0;
+    const asNumber = /^\d+$/.test(segment) ? Number(segment) : NaN;
+    const hit = all.findIndex((v, i) => (v.path != null && String(v.path) === segment) || i === asNumber);
+    return hit === -1 ? 0 : hit;
+  }
+
+  /**
+   * URL segment that reliably opens view `index`. The view's own path is used only
+   * when it is non-empty, URL-safe and resolves back to this view (duplicated
+   * views often share a path, and a blank path opens the first view).
+   */
+  function segmentFor(all, index) {
+    const path = all[index]?.path != null ? String(all[index].path) : "";
+    if (path && encodeURIComponent(path) === path && resolveIndex(all, path) === index) return path;
+    return String(index);
+  }
+
+  /** All views, split into the ones swiping visits and the ones it skips (with why). */
   function viewInfo() {
-    const all = huiRoot()?.lovelace?.config?.views || [];
+    const all = allViews();
     const list = [];
     const skipped = [];
     all.forEach((view, index) => {
-      const path = view.path != null ? String(view.path) : String(index);
+      const path = segmentFor(all, index);
       if (view.subview) skipped.push(`${path} (subview)`);
       else if (!isVisible(view)) skipped.push(`${path} (hidden for this user)`);
       else list.push({ path, index });
@@ -189,15 +214,21 @@
   }
   const views = () => viewInfo().list;
 
-  /** Position of the current view in views(); 0 if none is in the URL, -1 for subviews. */
+  /** Position of the current view in views(); -1 when it isn't one of them (e.g. a subview). */
   function currentPosition(list) {
-    const segment = decodeURIComponent(location.pathname.split("/")[2] || "");
+    let segment = location.pathname.split("/")[2] || "";
+    try {
+      segment = decodeURIComponent(segment);
+    } catch (_) {
+      /* keep it as is */
+    }
     if (!segment) return 0;
-    return list.findIndex((v) => v.path === segment || String(v.index) === segment);
+    const index = resolveIndex(allViews(), segment);
+    return list.findIndex((v) => v.index === index);
   }
 
   function goToView(target, direction) {
-    const url = `/${cfg.url_path}/${encodeURIComponent(target.path)}${location.search}`;
+    const url = `/${cfg.url_path}/${target.path}${location.search}`;
     history.replaceState(history.state, "", url);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
     setTimeout(() => {

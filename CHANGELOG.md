@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-01
+
+- Fix: swiping jumped back to the first view when a view had a blank URL path or shared its path with an earlier view (for example, a duplicated view). Panel now resolves view URLs the way Home Assistant does and uses the view's number when its path is ambiguous.
+
 ## 0.1.2 — 2026-12-01
 
 - `?panel_debug` now shows which dashboard Panel copies, HA's default dashboard, every view with the reason any are skipped, and which element blocked a swipe.
