@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-12-01
+
+- `?panel_debug` now shows which dashboard Panel copies, HA's default dashboard, every view with the reason any are skipped, and which element blocked a swipe.
+
 ## 0.1.1 — 2026-12-01
 
 - Add a `?panel_debug` status overlay.

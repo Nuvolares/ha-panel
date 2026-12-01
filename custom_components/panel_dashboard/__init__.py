@@ -158,6 +158,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: PanelConfigEntry) -> No
         _LOGGER.exception("Couldn't delete the Panel dashboard")
 
 
+def _dashboard_title(registry: dict[str | None, Any], source: str) -> str:
+    """Human name of the source dashboard, for the debug overlay."""
+    key = source_key(source)
+    if key is None:
+        return "Overview (/lovelace)"
+    conf = getattr(registry.get(key), "config", None)
+    title = conf.get("title") if isinstance(conf, dict) else None
+    return f"{title or key} (/{key})"
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})
 @websocket_api.async_response
 async def ws_get_config(
@@ -182,6 +192,8 @@ async def ws_get_config(
             "title": settings[CONF_TITLE],
             "icon": DEFAULT_ICON,
             "idle_timeout": settings[CONF_IDLE_TIMEOUT],
-            "dashboard_exists": url_path in registry
+            "dashboard_exists": url_path in registry,
+            "source": settings[CONF_SOURCE],
+            "source_title": _dashboard_title(registry, settings[CONF_SOURCE]),
         },
     )

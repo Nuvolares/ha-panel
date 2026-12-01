@@ -44,15 +44,18 @@
         "pointer-events:none;white-space:pre";
       document.body.appendChild(box);
     }
-    const list = cfg ? views() : [];
+    const info = cfg ? viewInfo() : { list: [], skipped: [], total: 0 };
     const idleLeft = cfg?.idle_timeout
       ? Math.max(0, Math.round(cfg.idle_timeout - (Date.now() - lastActivity) / 1000))
       : "off";
     box.textContent = [
       `Panel ${cfg?.version || ""}  init: ${initState}`,
-      `dashboard: /${cfg?.url_path ?? "?"}  here: ${onDashboard()}  active: ${active()}`,
-      `main: ${!!main()}  hui-root: ${!!huiRoot()}  edit: ${editMode()}`,
-      `views: ${list.map((v) => v.path).join(", ") || "-"}  current: ${currentPosition(list)}`,
+      `dashboard: /${cfg?.url_path ?? "?"}  showing: ${cfg?.source_title || cfg?.source || "?"}`,
+      `HA default dashboard: /${hass()?.systemData?.default_panel || "lovelace"}`,
+      `here: ${onDashboard()}  active: ${active()}  hui-root: ${!!huiRoot()}  edit: ${editMode()}`,
+      `views: ${info.list.length} of ${info.total}  current: ${currentPosition(info.list) + 1}`,
+      `  swipe order: ${info.list.map((v) => v.path).join(", ") || "-"}`,
+      `  skipped: ${info.skipped.join(", ") || "none"}`,
       `sidebar shown: ${sidebarShown}  idle in: ${idleLeft}s`,
       `last gesture: ${lastEvent}`,
     ].join("\n");
@@ -171,13 +174,20 @@
     return true;
   }
 
-  function views() {
+  /** All views, split into the ones swiping visits and the ones it skips (with why). */
+  function viewInfo() {
     const all = huiRoot()?.lovelace?.config?.views || [];
-    return all
-      .map((view, index) => ({ view, index }))
-      .filter(({ view }) => !view.subview && isVisible(view))
-      .map(({ view, index }) => ({ path: view.path != null ? String(view.path) : String(index), index }));
+    const list = [];
+    const skipped = [];
+    all.forEach((view, index) => {
+      const path = view.path != null ? String(view.path) : String(index);
+      if (view.subview) skipped.push(`${path} (subview)`);
+      else if (!isVisible(view)) skipped.push(`${path} (hidden for this user)`);
+      else list.push({ path, index });
+    });
+    return { list, skipped, total: all.length };
   }
+  const views = () => viewInfo().list;
 
   /** Position of the current view in views(); 0 if none is in the URL, -1 for subviews. */
   function currentPosition(list) {
@@ -227,21 +237,25 @@
   }
 
   // ---- Swipes ------------------------------------------------------------
+  /** Why a gesture starting on this path isn't a swipe, or null if it is allowed. */
   function swipeBlocked(path) {
     const root = huiRoot();
-    if (!root || !path.includes(root)) return true; // only swipes on the dashboard itself
+    if (!root) return "dashboard not found";
+    if (!path.includes(root)) return "started outside the dashboard";
     for (const node of path) {
       if (!(node instanceof Element)) continue;
       if (node === root) break;
       const tag = node.tagName;
-      if (NO_SWIPE_TAGS.has(tag) || tag.includes("SLIDER")) return true;
-      if (node.getAttribute("role") === "slider" || node.hasAttribute("data-panel-noswipe")) return true;
+      const name = tag.toLowerCase() + (node.id ? `#${node.id}` : "");
+      if (NO_SWIPE_TAGS.has(tag) || tag.includes("SLIDER")) return `started on ${name}`;
+      if (node.getAttribute("role") === "slider") return `started on slider ${name}`;
+      if (node.hasAttribute("data-panel-noswipe")) return `started on ${name} (data-panel-noswipe)`;
       if (node.scrollWidth > node.clientWidth + 2) {
         const overflowX = getComputedStyle(node).overflowX;
-        if (overflowX === "auto" || overflowX === "scroll") return true;
+        if (overflowX === "auto" || overflowX === "scroll") return `started on sideways scroller ${name}`;
       }
     }
-    return false;
+    return null;
   }
 
   function onSwipe(direction /* +1 = next, -1 = previous */) {
@@ -270,8 +284,9 @@
       lastEvent = "ignored: Panel not active here";
       return;
     }
-    if (swipeBlocked(ev.composedPath())) {
-      lastEvent = huiRoot() ? "ignored: started on a slider/input/scroller" : "ignored: dashboard not found";
+    const blocked = swipeBlocked(ev.composedPath());
+    if (blocked) {
+      lastEvent = `ignored: ${blocked}`;
       return;
     }
     gesture = { x, y, t: Date.now() };
