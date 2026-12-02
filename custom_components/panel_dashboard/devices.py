@@ -53,7 +53,7 @@ def device_list(hass: HomeAssistant) -> DeviceList | None:
 
 
 def device_label(info: dict[str, Any]) -> str:
-    """e.g. 'iPad · Safari — Daniel, tablet, last seen 1 Dec 2026'."""
+    """e.g. 'iPad · Safari — Alex, tablet, last seen 1 Dec 2026'."""
     parts = [info.get("user"), info.get("kind")]
     last = dt_util.parse_datetime(info.get("last_seen") or "")
     if isinstance(last, datetime):

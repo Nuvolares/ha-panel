@@ -5,15 +5,20 @@ A Home Assistant integration that turns your dashboard into a wall-tablet view.
 Panel adds a dashboard (`/wall-panel` by default) that shows **the same cards as your default dashboard**, but:
 
 - **No sidebar or top bar.** The cards fill the whole screen.
-- **Swipe to change views, like a film strip.** The page follows your finger with the next view attached beside it. Let go after about a quarter of the screen, or flick, and it locks in; otherwise it springs back. Swipe left for the next view and right for the previous one.
+- **Swipe between views like a carousel.** The views sit side by side like frames on a film strip, each with its own background, and they move together with your finger. Let go after about a quarter of the screen, or flick, and the next view locks in; otherwise it springs back. Swipe left for the next view and right for the previous one.
 - **The sidebar shows only when you ask for it.** On the first view, swipe right once more and the sidebar appears. Swipe left to hide it again.
 - **It goes back to the first view when idle.** After a set number of seconds without a touch (60 by default), the tablet returns to the first view and hides the sidebar.
+- **It can be the default dashboard on the devices you choose.** Pick phones, tablets or computers, and/or individual devices, from Home Assistant. Nothing needs setting on the devices themselves.
 
 Panel mirrors its source dashboard, so you never maintain a second copy: edit your normal dashboard and the tablet updates right away. Your other dashboards look and behave as usual.
 
+Requires Home Assistant 2025.1 or newer.
+
 ## Install
 
-**HACS:** add this repository as a custom repository (category *Integration*), install **Panel**, then restart Home Assistant.
+**HACS:** [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Nuvolares&repository=ha-panel&category=integration)
+
+Or add `https://github.com/Nuvolares/ha-panel` in HACS as a custom repository (category *Integration*). Then install **Panel** and restart Home Assistant.
 
 **Manual:** copy `custom_components/panel_dashboard` into your `config/custom_components/` folder, then restart.
 
@@ -26,7 +31,7 @@ Then go to **Settings → Devices & services → Add integration → Panel**. Af
 | Show the cards of | Overview | The dashboard Panel mirrors |
 | Return to the first view after | 60 s | `0` turns it off |
 
-You can change the source dashboard and the timeout later under **Configure**.
+Later, under **Configure**, you can change the source dashboard and the timeout, and choose which devices open Panel by default (see below).
 
 ## Make it the tablet's default
 
@@ -48,7 +53,8 @@ Other options:
 
 ## Tips
 
-- **Troubleshooting:** open `/wall-panel?panel_debug` to see a small status box showing whether the script is running, which views it found, the idle countdown, and why the last swipe did or didn't count.
+- **Troubleshooting:** open `/wall-panel?panel_debug` to see a small status box. It shows whether the script is running, which views it found, the idle countdown, why the last swipe did or didn't count, and this device's name and type and whether Panel is its default.
+- **After an update,** fully reload the tablet (or restart the kiosk app) so it loads the new script.
 - **Editing:** open `/wall-panel?nopanel` to see the dashboard with its normal sidebar and top bar, or edit the source dashboard directly. Panel is updated either way.
 - **Swipes are ignored on sliders, text fields and horizontally scrolling rows,** so those keep working. To exclude anything else, give the element a `data-panel-noswipe` attribute (in a custom card).
 - **Views:** subviews and views hidden from the current user are skipped when swiping.
@@ -59,5 +65,7 @@ Other options:
 - The integration creates a regular storage-mode dashboard, so it appears in the dashboard list and can be picked as the default.
 - On the backend, it swaps that dashboard's config object for a proxy that reads and saves the source dashboard's config. When the source is saved, Panel forwards Home Assistant's `lovelace_updated` event, so open tablets reload.
 - A small script loaded on every page (`frontend/panel-dashboard.js`) only acts on the Panel URL. It hides the bars with injected stylesheets and handles swipes and the idle timer in the browser.
+- Home Assistant only renders the current view. When a drag turns sideways, Panel switches to the neighbouring view and lifts both views into its own full-screen strip, each with a copy of its background and theme. When the swipe finishes, the winning view goes back to Home Assistant.
+- For default-dashboard selection, each browser keeps a random ID in its local storage and reports it with a name (such as "iPad · Home Assistant app") and type (phone, tablet or computer). Panel keeps the list in `.storage/panel_dashboard.devices` on your Home Assistant. Nothing leaves your Home Assistant. On a fresh load of the normal default page, a matching device is sent to Panel.
 
 Panel relies on some Home Assistant internals: the Lovelace dashboard registry and the frontend's element structure. If a Home Assistant update changes them, Panel falls back to an ordinary dashboard instead of breaking anything.
