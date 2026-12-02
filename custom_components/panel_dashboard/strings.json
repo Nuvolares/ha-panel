@@ -46,15 +46,17 @@
         "sections": {
           "page_tab": {
             "name": "Page tab",
-            "description": "A small tab hanging from the top edge of the screen, centred and a third of the screen wide, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it. If the \"Show it on these views\" list is missing, open the Panel dashboard on any device once, then reopen this page.",
+            "description": "A small tab hanging from the top edge of the screen, centred, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it. If the \"Show it on these views\" list is missing, open the Panel dashboard on any device once, then reopen this page.",
             "data": {
               "tab_enabled": "Show the page tab",
               "tab_views": "Show it on these views",
+              "tab_width": "Tab width",
               "tab_style": "Tab style (CSS)"
             },
             "data_description": {
               "tab_enabled": "Turns the page tab on or off for the whole Panel dashboard.",
               "tab_views": "Untick views that don't need it, such as Home. Views you add later get the tab automatically.",
+              "tab_width": "Share of the dashboard width the tab uses. 33% is a third.",
               "tab_style": "CSS declarations for the tab, e.g. background: rgba(38, 40, 52, 0.55); color: #fff; border-radius: 0 0 20px 20px;"
             }
           }

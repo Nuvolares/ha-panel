@@ -1,7 +1,7 @@
 """Constants for Panel."""
 
 DOMAIN = "panel_dashboard"
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 
 # Where the frontend script is served from.
 STATIC_URL = "/panel_dashboard_static"
@@ -16,6 +16,7 @@ CONF_DEFAULT_DEVICES = "default_devices"
 CONF_TAB_ENABLED = "tab_enabled"
 CONF_TAB_HIDDEN = "tab_hidden_views"
 CONF_TAB_STYLE = "tab_style"
+CONF_TAB_WIDTH = "tab_width"
 
 # Device groups that open Panel instead of the normal default dashboard.
 DEVICE_KINDS = ["phone", "tablet", "desktop"]
@@ -28,5 +29,6 @@ DEFAULT_SOURCE = "lovelace"
 DEFAULT_IDLE_TIMEOUT = 60
 # The page tab: a small rounded tab at the top centre showing the view's icon and name.
 DEFAULT_TAB_STYLE = "background: rgba(38, 40, 52, 0.55);"
+DEFAULT_TAB_WIDTH = 33  # percent of the dashboard width
 
 EVENT_LOVELACE_UPDATED = "lovelace_updated"

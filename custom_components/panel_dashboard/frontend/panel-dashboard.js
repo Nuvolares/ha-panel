@@ -303,7 +303,8 @@
   function buildTab(view, box, position) {
     const el = document.createElement("div");
     el.className = "panel-dashboard-tab";
-    const width = box.width / 3;
+    const pct = Math.min(100, Math.max(15, Number(cfg?.tab?.width) || 33));
+    const width = (box.width * pct) / 100;
     el.style.cssText =
       `position:${position};top:0;left:${box.left + (box.width - width) / 2}px;width:${width}px;` +
       `height:calc(${TAB_HEIGHT}px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;` +
@@ -365,7 +366,7 @@
       return;
     }
     const box = dashboardBox();
-    const sig = JSON.stringify([view.icon, view.title, cfg.tab.style, Math.round(box.left), Math.round(box.width)]);
+    const sig = JSON.stringify([view.icon, view.title, cfg.tab.style, cfg.tab.width, Math.round(box.left), Math.round(box.width)]);
     if (tabEl?.isConnected && tabEl.parentNode === root.shadowRoot && tabEl.dataset.sig === sig) return;
     tabEl?.remove();
     tabEl = buildTab(view, box, "fixed");

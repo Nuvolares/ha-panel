@@ -23,12 +23,14 @@ from .const import (
     CONF_TAB_ENABLED,
     CONF_TAB_HIDDEN,
     CONF_TAB_STYLE,
+    CONF_TAB_WIDTH,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_ICON,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
     DEFAULT_TAB_STYLE,
+    DEFAULT_TAB_WIDTH,
     DEFAULT_TITLE,
     DOMAIN,
     EVENT_LOVELACE_UPDATED,
@@ -68,6 +70,7 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_TAB_ENABLED: bool(merged.get(CONF_TAB_ENABLED, False)),
         CONF_TAB_HIDDEN: list(merged.get(CONF_TAB_HIDDEN, [])),
         CONF_TAB_STYLE: str(merged.get(CONF_TAB_STYLE, DEFAULT_TAB_STYLE)),
+        CONF_TAB_WIDTH: int(merged.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
     }
 
 
@@ -230,6 +233,7 @@ async def ws_get_config(
                 "enabled": settings[CONF_TAB_ENABLED],
                 "hidden": settings[CONF_TAB_HIDDEN],
                 "style": settings[CONF_TAB_STYLE],
+                "width": settings[CONF_TAB_WIDTH],
             },
             "default_here": is_default_for(
                 settings[CONF_DEFAULT_FOR], settings[CONF_DEFAULT_DEVICES], device_id, kind

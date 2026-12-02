@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 — 2026-12-01
+
+- Page tab: new **Tab width** setting (15–100% of the dashboard width, default 33%).
+
 ## 0.4.1 — 2026-12-01
 
 - Page tab: the **Show it on these views** list (for leaving out views such as Home) was missing when Home Assistant couldn't read the source dashboard's config. Panel now tries more ways to read it, and otherwise falls back to the views a Panel device reports while showing the dashboard.

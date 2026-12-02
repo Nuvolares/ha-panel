@@ -36,11 +36,13 @@ from .const import (
     CONF_TAB_ENABLED,
     CONF_TAB_HIDDEN,
     CONF_TAB_STYLE,
+    CONF_TAB_WIDTH,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
     DEFAULT_TAB_STYLE,
+    DEFAULT_TAB_WIDTH,
     DEFAULT_TITLE,
     DEFAULT_URL_PATH,
     DEVICE_KINDS,
@@ -188,6 +190,7 @@ class PanelOptionsFlow(OptionsFlow):
                         CONF_TAB_ENABLED: bool(tab.get(CONF_TAB_ENABLED, False)),
                         CONF_TAB_HIDDEN: hidden,
                         CONF_TAB_STYLE: (tab.get(CONF_TAB_STYLE) or DEFAULT_TAB_STYLE).strip(),
+                        CONF_TAB_WIDTH: int(tab.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
                     }
                 )
 
@@ -251,6 +254,17 @@ class PanelOptionsFlow(OptionsFlow):
             ] = SelectSelector(
                 SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
             )
+        fields[
+            vol.Optional(
+                CONF_TAB_WIDTH,
+                default=DEFAULT_TAB_WIDTH,
+                description=suggest(current.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(
+                min=15, max=100, step=1, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER
+            )
+        )
         fields[
             vol.Optional(
                 CONF_TAB_STYLE,

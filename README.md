@@ -56,7 +56,7 @@ Other options:
 
 Turn it on under **Settings → Devices & services → Panel → Configure → Page tab**.
 
-- **What it looks like:** the tab is a third of the dashboard width and centred. It sits flush against the top edge of the screen, with rounded corners only at the bottom, so it looks like part of the screen. It shows the view's icon and name, taken from the view's own settings.
+- **What it looks like:** the tab is centred, and **Tab width** sets how much of the dashboard width it uses (15–100%, default 33%). It sits flush against the top edge of the screen, with rounded corners only at the bottom, so it looks like part of the screen. It shows the view's icon and name, taken from the view's own settings.
 - **Space:** together with its gap it uses 56 px, the same as Home Assistant's top bar. The cards move down by that much on views that show the tab, so it never covers them.
 - **Show it on these views:** untick views that don't need it, such as Home. Views you add later get the tab automatically. The list comes from the source dashboard. If Home Assistant can't read that (for example, an auto-generated Overview), Panel uses the views a Panel device last showed, so open Panel once if the list is missing.
 - **Tab style (CSS):** any CSS declarations. The default is `background: rgba(38, 40, 52, 0.55);` with white text. For example: `background: rgba(38, 40, 52, 0.55); color: #fff; backdrop-filter: blur(10px); border-radius: 0 0 20px 20px;`
