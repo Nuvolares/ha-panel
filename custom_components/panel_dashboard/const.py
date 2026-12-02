@@ -1,7 +1,7 @@
 """Constants for Panel."""
 
 DOMAIN = "panel_dashboard"
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 
 # Where the frontend script is served from.
 STATIC_URL = "/panel_dashboard_static"

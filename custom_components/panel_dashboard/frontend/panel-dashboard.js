@@ -346,6 +346,26 @@
     el.style.animation = x === null ? "" : "none"; // don't let a built-in view animation fight the drag
   }
 
+  // HA's view container is an inline element, and browsers ignore transforms on
+  // inline boxes, so the incoming view would sit still under the outgoing one.
+  // While a swipe runs, make it a full-screen block so it (and its fixed-position
+  // background, which a transformed parent contains) moves as one frame.
+  const FRAME_PROPS = ["display", "position", "minHeight", "width", "boxSizing"];
+  function makeFrame(f) {
+    const s = f.container.style;
+    f.savedStyle = Object.fromEntries(FRAME_PROPS.map((p) => [p, s[p]]));
+    s.display = "block";
+    if (getComputedStyle(f.container).position === "static") s.position = "relative";
+    s.minHeight = "100vh";
+    s.width = "100%";
+    s.boxSizing = "border-box";
+  }
+  function releaseFrame(f) {
+    if (!f.savedStyle) return;
+    for (const p of FRAME_PROPS) f.container.style[p] = f.savedStyle[p];
+    f.savedStyle = null;
+  }
+
   /** Decide what a sideways drag in `dir` (+1 next, -1 previous) does. */
   function planDrag(dir) {
     const list = views();
@@ -377,6 +397,7 @@
       fromUrl: location.pathname + location.search,
     };
     if (!container || !oldEl) return null;
+    makeFrame(f);
     if (plan.kind !== "film") {
       if (plan.kind === "film") f.kind = "jump"; // can't film it: plain switch on release
       f.target = plan.target;
@@ -406,7 +427,9 @@
     // The new view is in; put the old one back on screen beside it, on its own
     // copy of the background, so it moves as one frame.
     f.newEl = el;
-    lastEvent = `film: ${f.oldEl.tagName.toLowerCase()} → ${el.tagName.toLowerCase()}`;
+    lastEvent =
+      `film: ${f.oldEl.tagName.toLowerCase()} → ${el.tagName.toLowerCase()} ` +
+      `(frame ${getComputedStyle(f.container).display})`;
     const ghost = document.createElement("div");
     ghost.style.cssText =
       "position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;z-index:2;" +
@@ -491,6 +514,7 @@
     if (f.holder && f.oldEl?.parentNode === f.holder) f.holder.removeChild(f.oldEl);
     f.ghost?.remove();
     setX(f.container, null);
+    releaseFrame(f);
     if (film === f) film = null;
   }
 
