@@ -381,7 +381,7 @@
   // A floating bar at the bottom of the screen (not the page) with one icon per
   // view. The first view (Home) is pinned on the left; the rest scroll sideways
   // when they don't fit. While you scroll down it can fade out.
-  const DOCK_BUTTON = 52; // comfortably above the 44pt touch-target minimum
+  const DOCK_BUTTON = 70; // well above the 44pt touch-target minimum
   const DOCK_PAD = 6;
   const DOCK_MARGIN = 12; // gap between the bar and the bottom edge
   const DOCK_SPACE = DOCK_BUTTON + DOCK_PAD * 2 + DOCK_MARGIN + 12; // room kept under the cards
@@ -392,7 +392,7 @@
       display: flex; align-items: center; gap: 4px; padding: ${DOCK_PAD}px;
       max-width: 100%; box-sizing: border-box; border-radius: 999px;
       color: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
-      --mdc-icon-size: 28px;
+      --mdc-icon-size: 37px;
       transition: opacity 0.25s ease, transform 0.25s ease, padding 0.2s ease;
       -webkit-user-select: none; user-select: none;
     }
@@ -406,18 +406,48 @@
     button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
     button.current { opacity: 1; background: rgba(255, 255, 255, 0.2); }
     ha-icon { pointer-events: none; display: inline-flex; }
-    .label { font: 600 18px/1 var(--ha-font-family-body, Roboto, sans-serif); pointer-events: none; }
-    .sep { flex: none; width: 1px; height: 30px; margin: 0 4px; background: currentColor; opacity: 0.25; }
+    .label { font: 600 24px/1 var(--ha-font-family-body, Roboto, sans-serif); pointer-events: none; }
+    .sep { flex: none; width: 1px; height: 40px; margin: 0 6px; background: currentColor; opacity: 0.25; }
+    .wrap { position: relative; display: flex; min-width: 0; flex: 0 1 auto; }
     .scroller {
-      display: flex; gap: 4px; min-width: 0; flex: 0 1 auto; position: relative;
+      display: flex; gap: 4px; min-width: 0; flex: 1 1 auto; position: relative;
       overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
       scroll-snap-type: x proximity; overscroll-behavior-x: contain; border-radius: 999px;
     }
     .scroller::-webkit-scrollbar { display: none; }
     .scroller > button { scroll-snap-align: center; }
-    .scroller.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-    .scroller.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
-    .scroller.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+    /* More icons hidden on a side: the last visible slot there becomes a pulsing arrow. */
+    .wrap.more-right .scroller {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
+      mask-image: linear-gradient(to right, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
+    }
+    .wrap.more-left .scroller {
+      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
+      mask-image: linear-gradient(to left, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
+    }
+    .wrap.more-left.more-right .scroller {
+      -webkit-mask-image: linear-gradient(to right, transparent ${DOCK_BUTTON}px, #000 ${DOCK_BUTTON + 12}px, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
+      mask-image: linear-gradient(to right, transparent ${DOCK_BUTTON}px, #000 ${DOCK_BUTTON + 12}px, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
+    }
+    button.arrow {
+      position: absolute; top: 0; display: none; opacity: 1; background: none; --mdc-icon-size: 40px;
+    }
+    button.arrow.right { right: 0; }
+    button.arrow.left { left: 0; }
+    .wrap.more-right button.arrow.right, .wrap.more-left button.arrow.left { display: flex; }
+    button.arrow.right ha-icon { animation: panel-nudge-right 1.4s ease-in-out infinite; }
+    button.arrow.left ha-icon { animation: panel-nudge-left 1.4s ease-in-out infinite; }
+    @keyframes panel-nudge-right {
+      0%, 100% { transform: translateX(-3px); opacity: 0.55; }
+      50% { transform: translateX(5px); opacity: 1; }
+    }
+    @keyframes panel-nudge-left {
+      0%, 100% { transform: translateX(3px); opacity: 0.55; }
+      50% { transform: translateX(-5px); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button.arrow ha-icon { animation: none; }
+    }
     /* Faded while scrolling: nearly invisible; a tap brings it back. */
     .bar.faded { opacity: 0.12; transform: translateY(10px); }
   `;
@@ -498,7 +528,31 @@
         scroller.appendChild(b);
       }
     });
-    if (list.length > 1) bar.appendChild(scroller);
+    const wrap = document.createElement("div");
+    wrap.className = "wrap";
+    wrap.appendChild(scroller);
+    // Arrows over the last visible slot on each side; tap to page through.
+    for (const side of ["left", "right"]) {
+      const arrow = document.createElement("button");
+      arrow.className = `arrow ${side}`;
+      arrow.setAttribute("aria-label", side === "right" ? "More views" : "Previous views");
+      const icon = document.createElement("ha-icon");
+      icon.icon = `mdi:chevron-${side}`;
+      icon.setAttribute("icon", icon.icon);
+      arrow.appendChild(icon);
+      arrow.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        lastActivity = Date.now();
+        if (dockState === "faded") {
+          setDockState("open");
+          return;
+        }
+        const step = Math.max(DOCK_BUTTON, scroller.clientWidth - 2 * DOCK_BUTTON);
+        scroller.scrollBy({ left: side === "right" ? step : -step, behavior: "smooth" });
+      });
+      wrap.appendChild(arrow);
+    }
+    if (list.length > 1) bar.appendChild(wrap);
     shadow.append(style, bar);
     root.shadowRoot.appendChild(host);
 
@@ -514,16 +568,16 @@
       { passive: true }
     );
     if (dockState === "faded") bar.classList.add("faded");
-    return { host, bar, scroller, buttons };
+    return { host, bar, wrap, scroller, buttons };
   }
 
-  /** Fade the scroller's edges where more icons are hidden. */
+  /** Show an arrow on each side that has more icons hidden. */
   function dockEdges() {
     const s = dock?.scroller;
     if (!s) return;
     const over = s.scrollWidth > s.clientWidth + 2;
-    s.classList.toggle("more-left", over && s.scrollLeft > 2);
-    s.classList.toggle("more-right", over && s.scrollLeft < s.scrollWidth - s.clientWidth - 2);
+    dock.wrap.classList.toggle("more-left", over && s.scrollLeft > 2);
+    dock.wrap.classList.toggle("more-right", over && s.scrollLeft < s.scrollWidth - s.clientWidth - 2);
   }
 
   /** Scroll the menu so the current view's icon is in sight. */
@@ -537,7 +591,10 @@
     }
     const left = b.offsetLeft;
     const right = left + b.offsetWidth;
-    if (left >= s.scrollLeft && right <= s.scrollLeft + s.clientWidth) return;
+    // An arrow covers the outermost slot on a side with more icons.
+    const coverLeft = dock.wrap.classList.contains("more-left") ? DOCK_BUTTON : 0;
+    const coverRight = dock.wrap.classList.contains("more-right") ? DOCK_BUTTON : 0;
+    if (left >= s.scrollLeft + coverLeft && right <= s.scrollLeft + s.clientWidth - coverRight) return;
     s.scrollTo({ left: left - (s.clientWidth - b.offsetWidth) / 2, behavior });
   }
 

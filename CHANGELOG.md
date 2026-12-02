@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — 2026-12-02
+
+- Bottom menu is a third larger: 70 px buttons with 37 px icons.
+- When more views are hidden to the right or left, the last visible slot on that side becomes a gently pulsing arrow. Tap it to page along, or swipe the menu as before. The pulse stops if the device asks for reduced motion.
+
 ## 0.5.1 — 2026-12-02
 
 - Bottom menu: removed the *Shrink to the current view's icon* scroll mode. The menu now stays visible by default, and *Fade out* is still available. A saved *Shrink* setting becomes *Stay*.
