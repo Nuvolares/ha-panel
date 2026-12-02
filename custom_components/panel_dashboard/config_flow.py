@@ -37,12 +37,19 @@ from .const import (
     CONF_TAB_HIDDEN,
     CONF_TAB_STYLE,
     CONF_TAB_WIDTH,
+    CONF_DOCK_ENABLED,
+    CONF_DOCK_ON_SCROLL,
+    CONF_DOCK_STYLE,
+    CONF_DOCK_WIDTH,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
     DEFAULT_TAB_STYLE,
     DEFAULT_TAB_WIDTH,
+    DEFAULT_DOCK_ON_SCROLL,
+    DEFAULT_DOCK_WIDTH,
+    DOCK_SCROLL_MODES,
     DEFAULT_TITLE,
     DEFAULT_URL_PATH,
     DEVICE_KINDS,
@@ -52,6 +59,7 @@ from .devices import default_groups, device_label, device_list
 from .mirror import LOVELACE, MirrorDashboard, lovelace_dashboards, source_views, view_key
 
 SECTION_TAB = "page_tab"
+SECTION_DOCK = "bottom_menu"
 
 # Home Assistant requires a hyphen in dashboard URLs.
 URL_PATH_RE = re.compile(r"^[a-z0-9_]+(-[a-z0-9_]+)+$")
@@ -173,6 +181,7 @@ class PanelOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             tab = user_input.get(SECTION_TAB, {})
+            dock = user_input.get(SECTION_DOCK, {})
             if "tab_views" in tab:
                 # Stored as the views to leave out, so new views get the tab.
                 shown = set(tab["tab_views"])
@@ -191,6 +200,10 @@ class PanelOptionsFlow(OptionsFlow):
                         CONF_TAB_HIDDEN: hidden,
                         CONF_TAB_STYLE: (tab.get(CONF_TAB_STYLE) or DEFAULT_TAB_STYLE).strip(),
                         CONF_TAB_WIDTH: int(tab.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
+                        CONF_DOCK_ENABLED: bool(dock.get(CONF_DOCK_ENABLED, False)),
+                        CONF_DOCK_ON_SCROLL: dock.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL),
+                        CONF_DOCK_WIDTH: int(dock.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
+                        CONF_DOCK_STYLE: (dock.get(CONF_DOCK_STYLE) or "").strip(),
                     }
                 )
 
@@ -217,13 +230,58 @@ class PanelOptionsFlow(OptionsFlow):
             )
         schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input or current)
         schema = schema.extend(
-            {vol.Required(SECTION_TAB): section(self._tab_schema(current, views, view_keys), {"collapsed": False})}
+            {
+                vol.Required(SECTION_TAB): section(
+                    self._tab_schema(current, views, view_keys), {"collapsed": False}
+                ),
+                vol.Required(SECTION_DOCK): section(self._dock_schema(current), {"collapsed": False}),
+            }
         )
         return self.async_show_form(
             step_id="init",
             data_schema=schema,
             description_placeholders={"device_count": str(len(known))},
             errors=errors,
+        )
+
+    @staticmethod
+    def _dock_schema(current: dict[str, Any]) -> vol.Schema:
+        """The bottom menu section (suggested values set by hand: it's nested)."""
+
+        def suggest(value: Any) -> dict[str, Any]:
+            return {"suggested_value": value}
+
+        return vol.Schema(
+            {
+                vol.Required(
+                    CONF_DOCK_ENABLED,
+                    default=False,
+                    description=suggest(bool(current.get(CONF_DOCK_ENABLED))),
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_DOCK_ON_SCROLL,
+                    default=DEFAULT_DOCK_ON_SCROLL,
+                    description=suggest(current.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL)),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(DOCK_SCROLL_MODES),
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_DOCK_ON_SCROLL,
+                    )
+                ),
+                vol.Optional(
+                    CONF_DOCK_WIDTH,
+                    default=DEFAULT_DOCK_WIDTH,
+                    description=suggest(current.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=30, max=100, step=1, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER
+                    )
+                ),
+                vol.Optional(
+                    CONF_DOCK_STYLE, description=suggest(current.get(CONF_DOCK_STYLE, ""))
+                ): TextSelector(TextSelectorConfig(multiline=True)),
+            }
         )
 
     @staticmethod

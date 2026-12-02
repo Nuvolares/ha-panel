@@ -24,6 +24,10 @@ from .const import (
     CONF_TAB_HIDDEN,
     CONF_TAB_STYLE,
     CONF_TAB_WIDTH,
+    CONF_DOCK_ENABLED,
+    CONF_DOCK_ON_SCROLL,
+    CONF_DOCK_STYLE,
+    CONF_DOCK_WIDTH,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_ICON,
@@ -31,6 +35,8 @@ from .const import (
     DEFAULT_SOURCE,
     DEFAULT_TAB_STYLE,
     DEFAULT_TAB_WIDTH,
+    DEFAULT_DOCK_ON_SCROLL,
+    DEFAULT_DOCK_WIDTH,
     DEFAULT_TITLE,
     DOMAIN,
     EVENT_LOVELACE_UPDATED,
@@ -71,6 +77,10 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_TAB_HIDDEN: list(merged.get(CONF_TAB_HIDDEN, [])),
         CONF_TAB_STYLE: str(merged.get(CONF_TAB_STYLE, DEFAULT_TAB_STYLE)),
         CONF_TAB_WIDTH: int(merged.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
+        CONF_DOCK_ENABLED: bool(merged.get(CONF_DOCK_ENABLED, False)),
+        CONF_DOCK_ON_SCROLL: str(merged.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL)),
+        CONF_DOCK_WIDTH: int(merged.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
+        CONF_DOCK_STYLE: str(merged.get(CONF_DOCK_STYLE) or ""),
     }
 
 
@@ -234,6 +244,12 @@ async def ws_get_config(
                 "hidden": settings[CONF_TAB_HIDDEN],
                 "style": settings[CONF_TAB_STYLE],
                 "width": settings[CONF_TAB_WIDTH],
+            },
+            "dock": {
+                "enabled": settings[CONF_DOCK_ENABLED],
+                "on_scroll": settings[CONF_DOCK_ON_SCROLL],
+                "width": settings[CONF_DOCK_WIDTH],
+                "style": settings[CONF_DOCK_STYLE] or settings[CONF_TAB_STYLE],
             },
             "default_here": is_default_for(
                 settings[CONF_DEFAULT_FOR], settings[CONF_DEFAULT_DEVICES], device_id, kind

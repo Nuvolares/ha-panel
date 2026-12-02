@@ -9,6 +9,7 @@ Panel adds a dashboard (`/wall-panel` by default) that shows **the same cards as
 - **The sidebar shows only when you ask for it.** On the first view, swipe right once more and the sidebar appears. Swipe left to hide it again.
 - **It goes back to the first view when idle.** After a set number of seconds without a touch (60 by default), the tablet returns to the first view and hides the sidebar.
 - **Optional page tab.** A small tab hangs from the top edge, centred, showing the current view's icon and name. Choose which views get it and style it with CSS.
+- **Optional floating bottom menu.** One icon per view, floating at the bottom of the screen, with the current view highlighted. Home is pinned on the left, and the rest swipe sideways if they don't fit. It can shrink or fade while you scroll down.
 - **It can be the default dashboard on the devices you choose.** Pick phones, tablets or computers, and/or individual devices, from Home Assistant. Nothing needs setting on the devices themselves.
 
 Panel mirrors its source dashboard, so you never maintain a second copy: edit your normal dashboard and the tablet updates right away. Your other dashboards look and behave as usual.
@@ -61,6 +62,17 @@ Turn it on under **Settings → Devices & services → Panel → Configure → P
 - **Show it on these views:** untick views that don't need it, such as Home. Views you add later get the tab automatically. The list comes from the source dashboard. If Home Assistant can't read that (for example, an auto-generated Overview), Panel uses the views a Panel device last showed, so open Panel once if the list is missing.
 - **Tab style (CSS):** any CSS declarations. The default is `background: rgba(38, 40, 52, 0.55);` with white text. For example: `background: rgba(38, 40, 52, 0.55); color: #fff; backdrop-filter: blur(10px); border-radius: 0 0 20px 20px;`
 - **While swiping,** each page carries its own tab, so the tab slides along with its view.
+
+## Bottom menu
+
+Turn it on under **Settings → Devices & services → Panel → Configure → Bottom menu**.
+
+- **What it shows:** one icon per view you can swipe to (no subviews, no views hidden from the current user), with the current one highlighted. A view without an icon shows its first letter. Tapping an icon goes to that view.
+- **Where it sits:** floating above the bottom edge of the *screen*, centred over the dashboard, so it stays put while the page scrolls. The cards get extra room at the bottom so the last card can always scroll clear of it. The buttons are 52 px, easy to hit on a phone.
+- **Many views:** the first view (Home) keeps a fixed spot on the left. If the rest don't fit within the **Maximum width** (90% of the dashboard by default), you can swipe through them, and the edges fade to show there's more. If you swipe through the menu and don't pick anything, it glides back after 2.5 seconds so the current view is visible again.
+- **While scrolling down:** choose *Stay as it is*, *Shrink to the current view's icon*, or *Fade out*. It comes back when you scroll up or tap it. The first tap on a shrunk or faded menu only brings it back.
+- **Menu style (CSS):** leave empty to use the page tab's style, or enter your own CSS, e.g. `background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);`.
+- **While swiping between views,** the menu stays in place and its highlight moves to the new view.
 
 ## Tips
 

@@ -59,6 +59,22 @@
               "tab_width": "Share of the dashboard width the tab uses. 33% is a third.",
               "tab_style": "CSS declarations for the tab, e.g. background: rgba(38, 40, 52, 0.55); color: #fff; border-radius: 0 0 20px 20px;"
             }
+          },
+          "bottom_menu": {
+            "name": "Bottom menu",
+            "description": "A floating menu at the bottom of the screen with one icon per view. The current view is highlighted. The first view (Home) has a fixed spot on the left, and the rest can be swiped sideways when they don't all fit. The cards get extra room at the bottom so the last one can scroll clear of the menu.",
+            "data": {
+              "dock_enabled": "Show the bottom menu",
+              "dock_on_scroll": "While scrolling down",
+              "dock_width": "Maximum width",
+              "dock_style": "Menu style (CSS)"
+            },
+            "data_description": {
+              "dock_enabled": "Turns the bottom menu on or off for the whole Panel dashboard.",
+              "dock_on_scroll": "What the menu does while you scroll down a long page. It comes back when you scroll up or tap it.",
+              "dock_width": "The widest the menu gets, as a share of the dashboard width. With more views than fit, the menu can be swiped sideways.",
+              "dock_style": "CSS declarations for the menu. Leave empty to use the page tab's style. Example: background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);"
+            }
           }
         }
       }
@@ -73,6 +89,13 @@
         "phone": "Phones",
         "tablet": "Tablets",
         "desktop": "Computers (desktop browsers)"
+      }
+    },
+    "dock_on_scroll": {
+      "options": {
+        "stay": "Stay as it is",
+        "minimize": "Shrink to the current view's icon",
+        "fade": "Fade out"
       }
     }
   }

@@ -63,6 +63,7 @@
       `last gesture: ${lastEvent}`,
       `device: ${device.name} (${device.kind})  Panel default here: ${defaultNote}`,
       `page tab: ${!cfg?.tab?.enabled ? "off" : tabView(currentIndex()) ? `shown (${viewKey(allViews(), currentIndex())})` : `not on this view (${viewKey(allViews(), currentIndex())})`}`,
+      `bottom menu: ${!cfg?.dock?.enabled ? "off" : dock ? `${dockState} (${dock.buttons.size} views, on scroll: ${cfg.dock.on_scroll})` : "hidden here"}`,
     ].join("\n");
   }
 
@@ -133,6 +134,8 @@
         /* --panel-tab-space: room kept free for the page tab, when it shows */
         padding-top: calc(env(safe-area-inset-top) + var(--panel-tab-space, 0px)) !important;
         min-height: 100vh !important;
+        /* --panel-dock-space: room kept free below the cards for the bottom menu */
+        padding-bottom: calc(env(safe-area-inset-bottom) + var(--panel-dock-space, 0px)) !important;
         box-sizing: border-box;
       }`,
   };
@@ -373,6 +376,292 @@
     tabEl.dataset.sig = sig;
     root.shadowRoot.appendChild(tabEl);
   }
+
+  // ---- Bottom menu -----------------------------------------------------------
+  // A floating bar at the bottom of the screen (not the page) with one icon per
+  // view. The first view (Home) is pinned on the left; the rest scroll sideways
+  // when they don't fit. While you scroll down it can shrink or fade.
+  const DOCK_BUTTON = 52; // comfortably above the 44pt touch-target minimum
+  const DOCK_PAD = 6;
+  const DOCK_MARGIN = 12; // gap between the bar and the bottom edge
+  const DOCK_SPACE = DOCK_BUTTON + DOCK_PAD * 2 + DOCK_MARGIN + 12; // room kept under the cards
+  const DOCK_SNAP_BACK_MS = 2500;
+  const DOCK_CSS = `
+    :host { all: initial; }
+    .bar {
+      display: flex; align-items: center; gap: 4px; padding: ${DOCK_PAD}px;
+      max-width: 100%; box-sizing: border-box; border-radius: 999px;
+      color: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      --mdc-icon-size: 28px;
+      transition: opacity 0.25s ease, transform 0.25s ease, padding 0.2s ease;
+      -webkit-user-select: none; user-select: none;
+    }
+    button {
+      all: unset; box-sizing: border-box; flex: none; position: relative;
+      width: ${DOCK_BUTTON}px; height: ${DOCK_BUTTON}px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; opacity: 0.72; -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.2s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
+    }
+    button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+    button.current { opacity: 1; background: rgba(255, 255, 255, 0.2); }
+    ha-icon { pointer-events: none; display: inline-flex; }
+    .label { font: 600 18px/1 var(--ha-font-family-body, Roboto, sans-serif); pointer-events: none; }
+    .sep { flex: none; width: 1px; height: 30px; margin: 0 4px; background: currentColor; opacity: 0.25; }
+    .scroller {
+      display: flex; gap: 4px; min-width: 0; flex: 0 1 auto; position: relative;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+      scroll-snap-type: x proximity; overscroll-behavior-x: contain; border-radius: 999px;
+    }
+    .scroller::-webkit-scrollbar { display: none; }
+    .scroller > button { scroll-snap-align: center; }
+    .scroller.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    .scroller.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+    .scroller.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+    /* Shrunk while scrolling: only the current view's icon. */
+    .bar.mini { padding: 4px; --mdc-icon-size: 22px; }
+    .bar.mini button:not(.current), .bar.mini .sep { display: none; }
+    .bar.mini button.current { width: 40px; height: 40px; background: none; }
+    .bar.mini .scroller { -webkit-mask-image: none; mask-image: none; }
+    /* Faded while scrolling: nearly invisible; a tap brings it back. */
+    .bar.faded { opacity: 0.12; transform: translateY(10px); }
+  `;
+  let dock = null; // { host, bar, home, scroller, buttons: Map(index -> button), sig }
+  let dockState = "open"; // open | mini | faded
+  let dockSnapTimer = null;
+
+  const dockCfg = () => (cfg?.dock?.enabled ? cfg.dock : null);
+
+  function setDockState(state) {
+    if (dockState === state) return;
+    dockState = state;
+    if (!dock) return;
+    dock.bar.classList.toggle("mini", state === "mini");
+    dock.bar.classList.toggle("faded", state === "faded");
+    if (state === "open") setTimeout(() => dockShowCurrent("auto"), 50);
+  }
+
+  function dockButton(view, index, list) {
+    const b = document.createElement("button");
+    b.dataset.index = String(index);
+    b.setAttribute("aria-label", view.title || view.path || `View ${index + 1}`);
+    b.title = view.title || "";
+    if (view.icon) {
+      const icon = document.createElement("ha-icon");
+      icon.icon = view.icon;
+      icon.setAttribute("icon", view.icon);
+      b.appendChild(icon);
+    } else {
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = (view.title || String(index + 1)).trim().charAt(0).toUpperCase();
+      b.appendChild(label);
+    }
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      lastActivity = Date.now();
+      if (dockState !== "open") {
+        setDockState("open"); // first tap just brings the menu back
+        return;
+      }
+      const all = list();
+      const pos = currentPosition(all);
+      const target = all.find((v) => v.index === index);
+      if (!target || all[pos]?.index === index) return;
+      if (sidebarShown) hideSidebar();
+      goToView(target, all.indexOf(target) > pos ? 1 : -1);
+      setTimeout(updateDock, 60);
+    });
+    return b;
+  }
+
+  function buildDock(root, list) {
+    const host = document.createElement("div");
+    host.className = "panel-dashboard-dock";
+    host.setAttribute("data-panel-noswipe", ""); // swiping the menu never changes the view
+    const shadow = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = DOCK_CSS;
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.setAttribute("role", "navigation");
+    const scroller = document.createElement("div");
+    scroller.className = "scroller";
+    const buttons = new Map();
+    const all = allViews();
+    list.forEach((item, i) => {
+      const b = dockButton(all[item.index] || {}, item.index, views);
+      buttons.set(item.index, b);
+      if (i === 0) {
+        b.classList.add("home");
+        bar.appendChild(b);
+        if (list.length > 1) {
+          const sep = document.createElement("div");
+          sep.className = "sep";
+          bar.appendChild(sep);
+        }
+      } else {
+        scroller.appendChild(b);
+      }
+    });
+    if (list.length > 1) bar.appendChild(scroller);
+    shadow.append(style, bar);
+    root.shadowRoot.appendChild(host);
+
+    scroller.addEventListener(
+      "scroll",
+      () => {
+        lastActivity = Date.now();
+        dockEdges();
+        // Looked around but didn't pick anything: glide back to the current view.
+        clearTimeout(dockSnapTimer);
+        dockSnapTimer = setTimeout(() => dockShowCurrent("smooth"), DOCK_SNAP_BACK_MS);
+      },
+      { passive: true }
+    );
+    if (dockState === "mini") bar.classList.add("mini");
+    if (dockState === "faded") bar.classList.add("faded");
+    return { host, bar, scroller, buttons };
+  }
+
+  /** Fade the scroller's edges where more icons are hidden. */
+  function dockEdges() {
+    const s = dock?.scroller;
+    if (!s) return;
+    const over = s.scrollWidth > s.clientWidth + 2;
+    s.classList.toggle("more-left", over && s.scrollLeft > 2);
+    s.classList.toggle("more-right", over && s.scrollLeft < s.scrollWidth - s.clientWidth - 2);
+  }
+
+  /** Scroll the menu so the current view's icon is in sight. */
+  function dockShowCurrent(behavior) {
+    const s = dock?.scroller;
+    if (!s) return;
+    const b = [...dock.buttons.values()].find((el) => el.classList.contains("current"));
+    if (!b || b.parentNode !== s) {
+      if (b) s.scrollTo({ left: 0, behavior }); // Home is current: back to the start
+      return;
+    }
+    const left = b.offsetLeft;
+    const right = left + b.offsetWidth;
+    if (left >= s.scrollLeft && right <= s.scrollLeft + s.clientWidth) return;
+    s.scrollTo({ left: left - (s.clientWidth - b.offsetWidth) / 2, behavior });
+  }
+
+  function removeDock() {
+    dock?.host.remove();
+    dock = null;
+  }
+
+  /** Create, refresh or remove the bottom menu for the current state. */
+  function updateDock() {
+    if (film) return; // the strip is moving; settle first
+    const root = huiRoot();
+    const conf = dockCfg();
+    const on = active() && !!conf;
+    const list = on ? views() : [];
+    const show = on && list.length > 1;
+    if (root) {
+      if (active()) root.style.setProperty("--panel-dock-space", `${show ? DOCK_SPACE : 0}px`);
+      else root.style.removeProperty("--panel-dock-space");
+    }
+    if (!show || !root?.shadowRoot) {
+      removeDock();
+      return;
+    }
+    const all = allViews();
+    const sig = JSON.stringify([list.map((v) => [v.index, all[v.index]?.icon, all[v.index]?.title]), conf.style]);
+    if (!dock || dock.sig !== sig || dock.host.parentNode !== root.shadowRoot) {
+      const scrollLeft = dock?.scroller.scrollLeft || 0;
+      removeDock();
+      dock = buildDock(root, list);
+      dock.sig = sig;
+      dock.bar.style.cssText += conf.style || "";
+      dock.scroller.scrollLeft = scrollLeft;
+      requestAnimationFrame(() => {
+        dockEdges();
+        dockShowCurrent("auto");
+      });
+    }
+    // Position: centred over the dashboard, floating above the bottom edge.
+    const box = dashboardBox();
+    const pct = Math.min(100, Math.max(30, Number(conf.width) || 90));
+    const pos =
+      `position:fixed;z-index:6;left:${box.left + box.width / 2}px;transform:translateX(-50%);` +
+      `bottom:calc(${DOCK_MARGIN}px + env(safe-area-inset-bottom));max-width:${(box.width * pct) / 100}px;` +
+      "display:block;";
+    if (dock.host.style.cssText !== pos) dock.host.style.cssText = pos;
+    // Highlight the current view.
+    const current = list[currentPosition(list)]?.index;
+    let changed = false;
+    for (const [index, b] of dock.buttons) {
+      const is = index === current;
+      if (b.classList.contains("current") !== is) changed = true;
+      b.classList.toggle("current", is);
+      if (is) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+    if (changed) {
+      setDockState("open"); // new view: show the full menu again
+      clearTimeout(dockSnapTimer);
+      requestAnimationFrame(() => dockShowCurrent("smooth"));
+    }
+  }
+
+  // Shrink/fade while scrolling down, come back on the way up. Works on the
+  // finger/wheel direction, so it doesn't matter which element scrolls.
+  let dockTouch = null;
+  function scrollsVertically(path) {
+    for (const node of path) {
+      if (!(node instanceof Element)) continue;
+      if (node.scrollHeight > node.clientHeight + 2) {
+        const oy = getComputedStyle(node).overflowY;
+        if (oy === "auto" || oy === "scroll") return true;
+      }
+    }
+    const doc = document.scrollingElement;
+    return !!doc && doc.scrollHeight > window.innerHeight + 2;
+  }
+  function dockScrolled(down) {
+    const conf = dockCfg();
+    if (!conf || !dock || conf.on_scroll === "stay" || film) return;
+    if (down) setDockState(conf.on_scroll === "fade" ? "faded" : "mini");
+    else setDockState("open");
+  }
+  window.addEventListener(
+    "touchstart",
+    (ev) => {
+      const t = ev.touches[0];
+      const path = ev.composedPath();
+      dockTouch =
+        t && dockCfg() && !(dock && path.includes(dock.host)) && scrollsVertically(path)
+          ? { x: t.clientX, y: t.clientY }
+          : null;
+    },
+    { capture: true, passive: true }
+  );
+  window.addEventListener(
+    "touchmove",
+    (ev) => {
+      const t = ev.touches[0];
+      if (!dockTouch || !t) return;
+      const dx = t.clientX - dockTouch.x;
+      const dy = t.clientY - dockTouch.y;
+      if (Math.abs(dy) < 24 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+      dockScrolled(dy < 0); // finger moving up = page scrolling down
+      dockTouch = { x: t.clientX, y: t.clientY };
+    },
+    { capture: true, passive: true }
+  );
+  window.addEventListener(
+    "wheel",
+    (ev) => {
+      if (Math.abs(ev.deltaY) < 4 || Math.abs(ev.deltaY) < Math.abs(ev.deltaX)) return;
+      if (dock && ev.composedPath().includes(dock.host)) return;
+      dockScrolled(ev.deltaY > 0);
+    },
+    { capture: true, passive: true }
+  );
 
   // ---- Sidebar -----------------------------------------------------------
   function modalSidebar() {
@@ -672,6 +961,7 @@
     setX(f.oldEl, null);
     if (film === f) film = null;
     updateTab();
+    updateDock();
   }
 
   // ---- Gestures ------------------------------------------------------------
@@ -821,6 +1111,7 @@
     applyStyles();
     updateTab();
     reportViews();
+    updateDock();
     renderDebug();
 
     if (!active() || !cfg.idle_timeout || film || gesture) return;
@@ -973,7 +1264,7 @@
       }
     }
 
-    const refresh = () => setTimeout(() => (applyStyles(), updateTab()), 0);
+    const refresh = () => setTimeout(() => (applyStyles(), updateTab(), updateDock()), 0);
     window.addEventListener("location-changed", refresh);
     window.addEventListener("popstate", refresh);
     openAsDefault(h);
