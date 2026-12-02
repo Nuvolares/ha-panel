@@ -28,6 +28,9 @@
   const debug = new URLSearchParams(location.search).has("panel_debug");
   let lastEvent = "none yet";
   let initState = "starting";
+  // Where this page load started, before Home Assistant rewrites the URL.
+  const startPath = location.pathname;
+  let defaultNote = "-";
 
   console.info("Panel: script loaded");
 
@@ -58,6 +61,7 @@
       `  skipped: ${info.skipped.join(", ") || "none"}`,
       `sidebar shown: ${sidebarShown}  idle in: ${idleLeft}s`,
       `last gesture: ${lastEvent}`,
+      `device: ${device.name} (${device.kind})  Panel default here: ${defaultNote}`,
     ].join("\n");
   }
 
@@ -673,6 +677,99 @@
     if (list.length && currentPosition(list) !== 0) goToView(list[0], -1);
   }
 
+  // ---- This device ---------------------------------------------------------
+  // A random ID kept in this browser (or app), plus a readable name, so the
+  // device can be picked in Panel's options in Home Assistant.
+  function storageGet(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+  function storageSet(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (_) {
+      /* private mode etc.: the device just won't be remembered */
+    }
+  }
+
+  function deviceKind() {
+    const ua = navigator.userAgent;
+    const iPad = /iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (iPad) return "tablet";
+    const mobile = navigator.userAgentData?.mobile || /Mobi|iPhone|iPod|Android|Silk|Kindle/i.test(ua);
+    if (!mobile) return "desktop";
+    const shortSide = Math.min(screen.width, screen.height);
+    if (/iPhone|iPod/.test(ua)) return "phone";
+    return shortSide >= 600 ? "tablet" : "phone";
+  }
+
+  function deviceName(kind) {
+    const ua = navigator.userAgent;
+    let model = "Computer";
+    if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) model = "iPad";
+    else if (/iPhone/.test(ua)) model = "iPhone";
+    else if (/Kindle|Silk|KF[A-Z]{2,}/.test(ua)) model = "Fire tablet";
+    else if (/Android/.test(ua)) {
+      const m = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);
+      model = m && !/^K$/.test(m[1]) ? m[1].trim() : `Android ${kind}`;
+    } else if (/Macintosh/.test(ua)) model = "Mac";
+    else if (/Windows/.test(ua)) model = "Windows PC";
+    else if (/CrOS/.test(ua)) model = "Chromebook";
+    else if (/Linux/.test(ua)) model = "Linux";
+    let app = "browser";
+    if (/Home ?Assistant/i.test(ua) || window.externalApp || window.webkit?.messageHandlers?.externalBus)
+      app = "Home Assistant app";
+    else if (/Fully/i.test(ua)) app = "Fully Kiosk";
+    else if (/Edg\//.test(ua)) app = "Edge";
+    else if (/Firefox|FxiOS/.test(ua)) app = "Firefox";
+    else if (/Chrome|CriOS/.test(ua)) app = "Chrome";
+    else if (/Safari/.test(ua)) app = "Safari";
+    return `${model} · ${app}`;
+  }
+
+  const device = (() => {
+    const kind = deviceKind();
+    let id = storageGet("panel_dashboard_device_id");
+    if (!id) {
+      id = crypto.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+      storageSet("panel_dashboard_device_id", id);
+    }
+    // ?panel_device=Kitchen%20Tablet names this device (remembered).
+    const given = new URLSearchParams(location.search).get("panel_device");
+    if (given) storageSet("panel_dashboard_device_name", given.slice(0, 80));
+    const name = storageGet("panel_dashboard_device_name") || deviceName(kind);
+    return { id, kind, name };
+  })();
+
+  const loadConfig = (h) =>
+    h.callWS({
+      type: "panel_dashboard/config",
+      device_id: device.id,
+      device_name: device.name,
+      device_kind: device.kind,
+    });
+
+  /** If Panel is this device's default, open it instead of the normal default dashboard. */
+  function openAsDefault(h) {
+    if (!cfg.default_here) {
+      defaultNote = "no";
+      return;
+    }
+    defaultNote = "yes";
+    if (disabled) return;
+    const normal = h.userData?.default_panel || h.systemData?.default_panel || h.defaultPanel || "lovelace";
+    const [, first = "", second = ""] = startPath.split("/");
+    // Only a fresh start on the default page: anything else was opened on purpose.
+    if (second || (first !== "" && first !== normal) || first === cfg.url_path) return;
+    const now = location.pathname.split("/")[1] || "";
+    if (now !== "" && now !== normal) return; // already moved on
+    defaultNote = "yes (opened Panel)";
+    navigateTo(`/${cfg.url_path}${location.search}`);
+  }
+
   // ---- Start -------------------------------------------------------------
   function waitForHass() {
     return new Promise((resolve) => {
@@ -692,7 +789,7 @@
     const h = await waitForHass();
     initState = "loading settings";
     try {
-      cfg = await h.callWS({ type: "panel_dashboard/config" });
+      cfg = await loadConfig(h);
     } catch (err) {
       initState = `settings failed: ${err?.message || err?.code || err}`;
       console.warn("Panel: couldn't load settings", err);
@@ -716,7 +813,7 @@
           require_admin: false,
           mode: "storage",
         });
-        cfg = await h.callWS({ type: "panel_dashboard/config" });
+        cfg = await loadConfig(h);
       } catch (err) {
         console.warn("Panel: couldn't create the dashboard", err);
       }
@@ -724,6 +821,7 @@
 
     window.addEventListener("location-changed", () => setTimeout(applyStyles, 0));
     window.addEventListener("popstate", () => setTimeout(applyStyles, 0));
+    openAsDefault(h);
     setInterval(tick, TICK_MS);
     tick();
   }

@@ -16,10 +16,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_DEFAULT_DEVICES,
+    CONF_DEFAULT_FOR,
     CONF_IDLE_TIMEOUT,
     CONF_SOURCE,
     CONF_TITLE,
     CONF_URL_PATH,
+    DEFAULT_FOR_OFF,
     DEFAULT_ICON,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
@@ -30,6 +33,7 @@ from .const import (
     STATIC_URL,
     VERSION,
 )
+from .devices import DATA_DEVICES, DeviceList, device_list, is_default_for
 from .mirror import (
     dashboards_collection,
     find_dashboard_item,
@@ -56,6 +60,8 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_TITLE: entry.data.get(CONF_TITLE, DEFAULT_TITLE),
         CONF_SOURCE: merged.get(CONF_SOURCE, DEFAULT_SOURCE),
         CONF_IDLE_TIMEOUT: int(merged.get(CONF_IDLE_TIMEOUT, DEFAULT_IDLE_TIMEOUT)),
+        CONF_DEFAULT_FOR: merged.get(CONF_DEFAULT_FOR, DEFAULT_FOR_OFF),
+        CONF_DEFAULT_DEVICES: list(merged.get(CONF_DEFAULT_DEVICES, [])),
     }
 
 
@@ -70,6 +76,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
     )
     websocket_api.async_register_command(hass, ws_get_config)
+    devices = DeviceList(hass)
+    await devices.async_load()
+    hass.data[DATA_DEVICES] = devices
     return True
 
 
@@ -168,7 +177,15 @@ def _dashboard_title(registry: dict[str | None, Any], source: str) -> str:
     return f"{title or key} (/{key})"
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/config",
+        # Optional: the browser/app asking, so Panel can know it and be its default.
+        vol.Optional("device_id"): vol.All(str, vol.Length(min=8, max=64)),
+        vol.Optional("device_name"): vol.All(str, vol.Length(max=80)),
+        vol.Optional("device_kind"): vol.In(["phone", "tablet", "desktop"]),
+    }
+)
 @websocket_api.async_response
 async def ws_get_config(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
@@ -183,6 +200,12 @@ async def ws_get_config(
     if install_mirror(hass, url_path, settings[CONF_SOURCE]):
         hass.bus.async_fire(EVENT_LOVELACE_UPDATED, {"url_path": url_path})
     registry = lovelace_dashboards(hass) or {}
+    device_id = msg.get("device_id")
+    kind = msg.get("device_kind")
+    devices = device_list(hass)
+    if device_id and devices is not None:
+        user = connection.user.name if connection.user else None
+        devices.seen(device_id, msg.get("device_name") or "Unknown device", kind or "desktop", user)
     connection.send_result(
         msg["id"],
         {
@@ -195,5 +218,9 @@ async def ws_get_config(
             "dashboard_exists": url_path in registry,
             "source": settings[CONF_SOURCE],
             "source_title": _dashboard_title(registry, settings[CONF_SOURCE]),
+            "default_for": settings[CONF_DEFAULT_FOR],
+            "default_here": is_default_for(
+                settings[CONF_DEFAULT_FOR], settings[CONF_DEFAULT_DEVICES], device_id, kind
+            ),
         },
     )

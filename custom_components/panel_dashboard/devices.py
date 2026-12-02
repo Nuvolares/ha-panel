@@ -1,0 +1,75 @@
+"""Devices (browsers/apps) that have opened Home Assistant, so Panel can be their default."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import DEFAULT_FOR_MOBILE, DEFAULT_FOR_TABLETS, DOMAIN
+
+STORAGE_VERSION = 1
+STORAGE_KEY = f"{DOMAIN}.devices"
+DATA_DEVICES = f"{DOMAIN}_devices"
+SEEN_RESAVE = timedelta(hours=1)  # don't write the file on every page load
+MOBILE_KINDS = ("phone", "tablet")
+
+
+class DeviceList:
+    """Known devices, kept in .storage/panel_dashboard.devices."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.devices: dict[str, dict[str, Any]] = {}
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        self.devices = dict(data.get("devices", {}))
+
+    def seen(self, device_id: str, name: str, kind: str, user: str | None) -> None:
+        """Record a visit; saves only when something changed (or once an hour)."""
+        now = dt_util.utcnow()
+        old = self.devices.get(device_id)
+        new = {"name": name[:80], "kind": kind, "user": user, "last_seen": now.isoformat()}
+        if old:
+            same = all(old.get(k) == new[k] for k in ("name", "kind", "user"))
+            last = dt_util.parse_datetime(old.get("last_seen") or "")
+            if same and last and now - last < SEEN_RESAVE:
+                return
+        self.devices[device_id] = new
+        self._store.async_delay_save(lambda: {"devices": self.devices}, 5)
+
+    def sorted(self) -> list[tuple[str, dict[str, Any]]]:
+        """Most recently seen first."""
+        return sorted(
+            self.devices.items(), key=lambda item: item[1].get("last_seen") or "", reverse=True
+        )
+
+
+def device_list(hass: HomeAssistant) -> DeviceList | None:
+    return hass.data.get(DATA_DEVICES)
+
+
+def device_label(info: dict[str, Any]) -> str:
+    """e.g. 'iPad · Safari — Daniel, tablet, last seen 1 Dec 2026'."""
+    parts = [info.get("user"), info.get("kind")]
+    last = dt_util.parse_datetime(info.get("last_seen") or "")
+    if isinstance(last, datetime):
+        local = dt_util.as_local(last)
+        parts.append(f"last seen {local.day} {local:%b %Y}")
+    extra = ", ".join(p for p in parts if p)
+    return f"{info.get('name') or 'Unknown device'} — {extra}" if extra else info.get("name", "")
+
+
+def is_default_for(mode: str, selected: list[str], device_id: str | None, kind: str | None) -> bool:
+    """Should Panel open instead of the normal default dashboard on this device?"""
+    if device_id and device_id in selected:
+        return True
+    if mode == DEFAULT_FOR_MOBILE:
+        return kind in MOBILE_KINDS
+    if mode == DEFAULT_FOR_TABLETS:
+        return kind == "tablet"
+    return False

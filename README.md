@@ -30,12 +30,21 @@ You can change the source dashboard and the timeout later under **Configure**.
 
 ## Make it the tablet's default
 
-Use either option:
+**Recommended: choose the devices centrally.** Go to **Settings → Devices & services → Panel → Configure**:
+
+- **Make Panel the default dashboard on**: *Only the devices ticked below*, *All tablets*, or *All phones and tablets*.
+- **Also make Panel the default on these devices**: a checklist of every browser and Home Assistant app that has opened Home Assistant since Panel was installed. Each entry shows the device type, app, user, and when it was last seen. If a device is missing, open Home Assistant on it once.
+
+Both settings combine. For example, you can pick *All tablets* and also tick one phone. A matching device opens Panel whenever Home Assistant starts or reloads on it, while everyone else keeps the normal default dashboard. You can still leave Panel through the sidebar on that device.
+
+To give a device a clearer name in the list, open Home Assistant on it once with `?panel_device=Kitchen%20Tablet` at the end of the URL. The name is remembered.
+
+Other options:
 
 - Point the tablet's browser or kiosk app (for example, Fully Kiosk Browser) at `http://<your-ha>:8123/wall-panel`.
-- Go to **Settings → Dashboards**, open the **Panel** row, and choose **Set as default**.
+- Go to **Settings → Dashboards**, open the **Panel** row, and choose **Set as default**. This applies to every device. If you do this, set **Show the cards of** to a specific dashboard, so Panel doesn't end up mirroring itself.
 
-> The default dashboard applies to every device. If you make Panel the default for the whole home, leave **Show the cards of** set to the specific dashboard you want, not "whatever is default", so Panel doesn't end up mirroring itself.
+> A device is identified by its browser storage. Clearing the browser's data, or using a private window, makes it appear as a new device.
 
 ## Tips
 

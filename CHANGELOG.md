@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 2026-12-01
+
+- New option: make Panel the default dashboard per device, chosen centrally in Panel's options. Pick all tablets, all phones and tablets, and/or tick individual devices from a list of every browser and app that has opened Home Assistant. Matching devices open Panel on start or reload, while other devices keep the normal default.
+- `?panel_device=Name` gives a device a readable name in that list.
+- The debug overlay shows the device name and type, and whether Panel is its default.
+
 ## 0.2.3 — 2026-12-01
 
 - Real carousel: the incoming view now actually moves. Home Assistant's view container is an inline element, and browsers ignore transforms on inline elements, so it stayed put under the outgoing view (the "stacked cards" look). During a swipe it is now a full-screen block, so the next view and its background slide in attached to the current one.

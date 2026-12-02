@@ -30,18 +30,32 @@
     "step": {
       "init": {
         "title": "Panel options",
+        "description": "Panel knows {device_count} device(s): every browser or Home Assistant app that has opened Home Assistant since Panel was installed. A device missing from the list? Open Home Assistant on it once, then come back here.",
         "data": {
           "source_dashboard": "Show the cards of",
-          "idle_timeout": "Return to the first view after"
+          "idle_timeout": "Return to the first view after",
+          "default_for": "Make Panel the default dashboard on",
+          "default_devices": "Also make Panel the default on these devices"
         },
         "data_description": {
           "source_dashboard": "Panel mirrors this dashboard.",
-          "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off."
+          "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off.",
+          "default_for": "Matching devices open Panel instead of your normal default dashboard whenever Home Assistant starts or is reloaded on them. You can still leave Panel through the sidebar.",
+          "default_devices": "Ticked devices open Panel by default, in addition to the group chosen above."
         }
       }
     },
     "error": {
       "source_is_self": "Panel can't mirror itself."
+    }
+  },
+  "selector": {
+    "default_for": {
+      "options": {
+        "off": "Only the devices ticked below",
+        "tablets": "All tablets (plus the devices ticked below)",
+        "mobile": "All phones and tablets (plus the devices ticked below)"
+      }
     }
   }
 }
