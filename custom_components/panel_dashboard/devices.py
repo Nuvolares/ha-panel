@@ -9,13 +9,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_FOR_MOBILE, DEFAULT_FOR_TABLETS, DOMAIN
+from .const import DEVICE_KINDS, DOMAIN
 
 STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}.devices"
 DATA_DEVICES = f"{DOMAIN}_devices"
 SEEN_RESAVE = timedelta(hours=1)  # don't write the file on every page load
-MOBILE_KINDS = ("phone", "tablet")
 
 
 class DeviceList:
@@ -64,12 +63,19 @@ def device_label(info: dict[str, Any]) -> str:
     return f"{info.get('name') or 'Unknown device'} — {extra}" if extra else info.get("name", "")
 
 
-def is_default_for(mode: str, selected: list[str], device_id: str | None, kind: str | None) -> bool:
+def default_groups(value: Any) -> list[str]:
+    """Device groups as a list; also reads the single choice that 0.3.0 stored."""
+    if isinstance(value, str):
+        return {"tablets": ["tablet"], "mobile": ["phone", "tablet"]}.get(value, [])
+    if isinstance(value, (list, tuple)):
+        return [kind for kind in value if kind in DEVICE_KINDS]
+    return []
+
+
+def is_default_for(
+    groups: list[str], selected: list[str], device_id: str | None, kind: str | None
+) -> bool:
     """Should Panel open instead of the normal default dashboard on this device?"""
     if device_id and device_id in selected:
         return True
-    if mode == DEFAULT_FOR_MOBILE:
-        return kind in MOBILE_KINDS
-    if mode == DEFAULT_FOR_TABLETS:
-        return kind == "tablet"
-    return False
+    return kind in groups

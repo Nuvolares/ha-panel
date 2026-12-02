@@ -340,34 +340,51 @@
     return props.map(([k, v]) => `${k}:${v};`).join("");
   }
 
-  // A frame = cards + background. The incoming frame is HA's whole view container
-  // (it holds both); the outgoing frame is a ghost with a copy of the background.
+  // The swipe happens on Panel's own full-screen "strip": both views are lifted
+  // out of Home Assistant into a frame each (cards + a copy of that view's
+  // background and theme), the frames slide side by side with the finger, and
+  // the winning view is handed back to Home Assistant when it locks in. Nothing
+  // depends on how Home Assistant lays out or animates its own container.
   function setX(el, x, transition) {
     if (!el) return;
     el.style.transition = transition || "";
-    el.style.transform = x === null ? "" : `translateX(${x}px)`;
+    el.style.transform = x === null ? "" : `translate3d(${x}px,0,0)`;
     el.style.willChange = x === null ? "" : "transform";
-    el.style.animation = x === null ? "" : "none"; // don't let a built-in view animation fight the drag
   }
 
-  // HA's view container is an inline element, and browsers ignore transforms on
-  // inline boxes, so the incoming view would sit still under the outgoing one.
-  // While a swipe runs, make it a full-screen block so it (and its fixed-position
-  // background, which a transformed parent contains) moves as one frame.
-  const FRAME_PROPS = ["display", "position", "minHeight", "width", "boxSizing"];
-  function makeFrame(f) {
-    const s = f.container.style;
-    f.savedStyle = Object.fromEntries(FRAME_PROPS.map((p) => [p, s[p]]));
-    s.display = "block";
-    if (getComputedStyle(f.container).position === "static") s.position = "relative";
-    s.minHeight = "100vh";
-    s.width = "100%";
-    s.boxSizing = "border-box";
+  /** Inline theme variables HA puts on the view container (per-view themes). */
+  function themeVars(el) {
+    if (!el?.style) return "";
+    let out = "";
+    for (let i = 0; i < el.style.length; i++) {
+      const name = el.style[i];
+      if (name.startsWith("--")) out += `${name}:${el.style.getPropertyValue(name)};`;
+    }
+    return out;
   }
-  function releaseFrame(f) {
-    if (!f.savedStyle) return;
-    for (const p of FRAME_PROPS) f.container.style[p] = f.savedStyle[p];
-    f.savedStyle = null;
+
+  function backgroundOf(container) {
+    if (container?.querySelector(":scope > hui-view-background")) return captureBackground(container);
+    const bg = deepFind(huiRoot()?.shadowRoot, "hui-view-background");
+    return bg ? captureBackground(bg.parentNode) : captureBackground(container);
+  }
+
+  function buildFrame(f, el, background) {
+    const frame = document.createElement("div");
+    frame.style.cssText =
+      "position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;" +
+      `background:${f.pageBg || "transparent"};${f.theme}`;
+    const backdrop = document.createElement("div");
+    backdrop.style.cssText = `position:absolute;top:0;left:0;width:100%;height:100%;${background}`;
+    const holder = document.createElement("div");
+    // Same place and layout the view had inside Home Assistant (a flex column).
+    holder.style.cssText =
+      `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;` +
+      "display:flex;flex-direction:column;";
+    holder.appendChild(el);
+    frame.append(backdrop, holder);
+    f.strip.appendChild(frame);
+    return { frame, backdrop, holder, el };
   }
 
   /** Decide what a sideways drag in `dir` (+1 next, -1 previous) does. */
@@ -386,31 +403,26 @@
   function startFilm(dir, plan) {
     const container = viewContainer();
     const oldEl = currentViewEl(container);
+    if (!container || !oldEl) return null;
     const f = {
       dir,
       kind: plan.kind,
+      target: plan.target,
       container,
       oldEl,
       dx: 0,
       width: window.innerWidth,
-      ghost: null,
-      holder: null,
       swapped: false,
       phase: "drag",
       pending: null,
       fromUrl: location.pathname + location.search,
     };
-    if (!container || !oldEl) return null;
-    makeFrame(f);
-    if (plan.kind !== "film") {
-      if (plan.kind === "film") f.kind = "jump"; // can't film it: plain switch on release
-      f.target = plan.target;
-      return f;
-    }
+    if (plan.kind !== "film") return f; // edge / sidebar: a small rubber-band nudge
     f.rect = oldEl.getBoundingClientRect();
-    f.background = captureBackground(container);
+    f.theme = themeVars(container);
+    f.background = backgroundOf(container);
     // Page colour behind the frames, should any gap show between them.
-    f.pageBg = getComputedStyle(huiRoot()).getPropertyValue("--primary-background-color") || "";
+    f.pageBg = getComputedStyle(huiRoot()).getPropertyValue("--primary-background-color").trim();
     f.observer = new MutationObserver(() => onContainerChange(f));
     f.observer.observe(container, { childList: true });
     f.fallback = setTimeout(() => {
@@ -428,43 +440,43 @@
       return;
     }
     if (f.swapped || !el || el === f.oldEl) return;
-    // The new view is in; put the old one back on screen beside it, on its own
-    // copy of the background, so it moves as one frame.
-    f.newEl = el;
-    lastEvent =
-      `film: ${f.oldEl.tagName.toLowerCase()} → ${el.tagName.toLowerCase()} ` +
-      `(frame ${getComputedStyle(f.container).display})`;
-    const ghost = document.createElement("div");
-    ghost.style.cssText =
-      "position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;z-index:2;" +
-      `pointer-events:none;will-change:transform;background:${f.pageBg || "transparent"};`;
-    const backdrop = document.createElement("div");
-    backdrop.style.cssText = `position:absolute;top:0;left:0;width:100%;height:100%;${f.background}`;
-    ghost.appendChild(backdrop);
-    const holder = document.createElement("div");
-    // Same layout HA gives views inside its container (a flex column).
-    holder.style.cssText =
-      `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;` +
-      "display:flex;flex-direction:column;";
-    holder.appendChild(f.oldEl);
-    ghost.appendChild(holder);
-    (huiRoot()?.shadowRoot || document.body).appendChild(ghost);
-    f.ghost = ghost;
-    f.holder = holder;
     f.swapped = true;
     clearTimeout(f.fallback);
+
+    const strip = document.createElement("div");
+    strip.style.cssText =
+      "position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;z-index:5;" +
+      `pointer-events:none;background:${f.pageBg || "transparent"};`;
+    (huiRoot()?.shadowRoot || document.body).appendChild(strip);
+    f.strip = strip;
+    f.oldFrame = buildFrame(f, f.oldEl, f.background);
+    f.newFrame = buildFrame(f, el, backgroundOf(f.container));
+    // HA sets the new view's background (and theme) a moment after the swap.
+    const refresh = () => {
+      if (film !== f || !f.newFrame) return;
+      f.newFrame.backdrop.style.cssText =
+        `position:absolute;top:0;left:0;width:100%;height:100%;${backgroundOf(f.container)}`;
+      const theme = themeVars(f.container);
+      if (theme) f.newFrame.frame.style.cssText += theme;
+    };
+    requestAnimationFrame(refresh);
+    setTimeout(refresh, 120);
+    setTimeout(refresh, 350);
+
+    lastEvent = `film: strip with 2 frames (${f.dir > 0 ? "next" : "previous"})`;
     paintFilm(f);
     if (f.pending !== null) settleFilm(f, f.pending);
   }
 
   function paintFilm(f, transition) {
     const x = f.dx;
-    if (f.kind === "film" && f.swapped) {
-      // Old frame at x, new frame one screen-width beside it: one strip.
-      setX(f.ghost, x, transition);
-      setX(f.container, x + f.dir * f.width, transition);
+    if (f.kind === "film") {
+      if (!f.swapped) return; // the strip appears as soon as HA has the new view
+      // Old frame at x, new frame exactly one screen-width beside it.
+      setX(f.oldFrame.frame, x, transition);
+      setX(f.newFrame.frame, x + f.dir * f.width, transition);
     } else {
-      setX(f.container, x, transition);
+      setX(f.oldEl, x, transition);
     }
   }
 
@@ -482,6 +494,11 @@
     setTimeout(done, SETTLE_MS + 20);
   }
 
+  /** Give a view element back to Home Assistant's container. */
+  function handBack(f, el) {
+    if (el && el.parentNode !== f.container) f.container.appendChild(el);
+  }
+
   function settleFilm(f, commit) {
     if (f.kind === "film" && !f.swapped) {
       f.pending = commit; // finish once HA has rendered the new view
@@ -495,19 +512,26 @@
         if (!commit) return;
         if (f.kind === "sidebar-open") showSidebar();
         else if (f.kind === "sidebar-close") hideSidebar();
-        else if (f.kind === "jump") goToView(f.target, f.dir);
       });
       return;
     }
     if (commit) {
-      // Old view slides out, new view locks in.
-      animateFilm(f, -f.dir * f.width, () => endFilm(f));
+      // Old view slides out, new view locks in, then goes back to HA.
+      animateFilm(f, -f.dir * f.width, () => {
+        handBack(f, f.newFrame.el);
+        endFilm(f);
+      });
     } else {
-      // Spring back, then return to the original view (HA re-attaches it).
+      // Spring back. HA still thinks the new view is showing, so give it back
+      // and return to the original URL; HA then re-attaches the old view.
       animateFilm(f, 0, () => {
         f.phase = "restore";
+        handBack(f, f.newFrame.el);
         navigateTo(f.fromUrl);
-        f.fallback = setTimeout(() => endFilm(f), 800);
+        f.fallback = setTimeout(() => {
+          handBack(f, f.oldEl);
+          endFilm(f);
+        }, 800);
       });
     }
   }
@@ -515,10 +539,11 @@
   function endFilm(f) {
     clearTimeout(f.fallback);
     f.observer?.disconnect();
-    if (f.holder && f.oldEl?.parentNode === f.holder) f.holder.removeChild(f.oldEl);
-    f.ghost?.remove();
-    setX(f.container, null);
-    releaseFrame(f);
+    for (const fr of [f.oldFrame, f.newFrame]) {
+      if (fr && fr.el.parentNode === fr.holder) fr.holder.removeChild(fr.el);
+    }
+    f.strip?.remove();
+    setX(f.oldEl, null);
     if (film === f) film = null;
   }
 

@@ -22,7 +22,6 @@ from .const import (
     CONF_SOURCE,
     CONF_TITLE,
     CONF_URL_PATH,
-    DEFAULT_FOR_OFF,
     DEFAULT_ICON,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
@@ -33,7 +32,7 @@ from .const import (
     STATIC_URL,
     VERSION,
 )
-from .devices import DATA_DEVICES, DeviceList, device_list, is_default_for
+from .devices import DATA_DEVICES, DeviceList, default_groups, device_list, is_default_for
 from .mirror import (
     dashboards_collection,
     find_dashboard_item,
@@ -60,7 +59,7 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_TITLE: entry.data.get(CONF_TITLE, DEFAULT_TITLE),
         CONF_SOURCE: merged.get(CONF_SOURCE, DEFAULT_SOURCE),
         CONF_IDLE_TIMEOUT: int(merged.get(CONF_IDLE_TIMEOUT, DEFAULT_IDLE_TIMEOUT)),
-        CONF_DEFAULT_FOR: merged.get(CONF_DEFAULT_FOR, DEFAULT_FOR_OFF),
+        CONF_DEFAULT_FOR: default_groups(merged.get(CONF_DEFAULT_FOR)),
         CONF_DEFAULT_DEVICES: list(merged.get(CONF_DEFAULT_DEVICES, [])),
     }
 

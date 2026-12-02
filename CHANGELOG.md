@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-01
+
+- Carousel swipe, rebuilt: Panel now moves both views on its own full-screen strip. Each frame carries its view's cards, background and theme, side by side, and the new view goes back to Home Assistant once it locks in. The swipe no longer depends on how Home Assistant lays out its view container, which never moved in 0.2.x and 0.3.0 (the "swiping cards away" look).
+- Default-dashboard groups are now checkboxes: tick any combination of phones, tablets and computers, plus individual devices. A setting saved by 0.3.0 carries over.
+
 ## 0.3.0 — 2026-12-01
 
 - New option: make Panel the default dashboard per device, chosen centrally in Panel's options. Pick all tablets, all phones and tablets, and/or tick individual devices from a list of every browser and app that has opened Home Assistant. Matching devices open Panel on start or reload, while other devices keep the normal default.

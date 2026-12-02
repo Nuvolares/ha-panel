@@ -32,16 +32,14 @@ from .const import (
     CONF_SOURCE,
     CONF_TITLE,
     CONF_URL_PATH,
-    DEFAULT_FOR_MOBILE,
-    DEFAULT_FOR_OFF,
-    DEFAULT_FOR_TABLETS,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
     DEFAULT_TITLE,
     DEFAULT_URL_PATH,
+    DEVICE_KINDS,
     DOMAIN,
 )
-from .devices import device_label, device_list
+from .devices import default_groups, device_label, device_list
 from .mirror import LOVELACE, MirrorDashboard, lovelace_dashboards
 
 # Home Assistant requires a hyphen in dashboard URLs.
@@ -137,6 +135,7 @@ class PanelOptionsFlow(OptionsFlow):
         """Edit source dashboard, idle timeout and which devices open Panel by default."""
         url_path = self.config_entry.data[CONF_URL_PATH]
         current = dict(self.config_entry.options)
+        current[CONF_DEFAULT_FOR] = default_groups(current.get(CONF_DEFAULT_FOR))
         selected = list(current.get(CONF_DEFAULT_DEVICES, []))
         devices = device_list(self.hass)
         known = devices.sorted() if devices else []
@@ -149,17 +148,19 @@ class PanelOptionsFlow(OptionsFlow):
                     data={
                         CONF_SOURCE: user_input[CONF_SOURCE],
                         CONF_IDLE_TIMEOUT: int(user_input[CONF_IDLE_TIMEOUT]),
-                        CONF_DEFAULT_FOR: user_input.get(CONF_DEFAULT_FOR, DEFAULT_FOR_OFF),
+                        CONF_DEFAULT_FOR: default_groups(user_input.get(CONF_DEFAULT_FOR)),
                         # Without known devices the field isn't shown: keep what was there.
                         CONF_DEFAULT_DEVICES: list(user_input.get(CONF_DEFAULT_DEVICES, selected)),
                     }
                 )
 
         fields = _settings_schema(self.hass, url_path)
-        fields[vol.Required(CONF_DEFAULT_FOR, default=DEFAULT_FOR_OFF)] = SelectSelector(
+        # Tick any combination of groups; ticked devices below are added on top.
+        fields[vol.Optional(CONF_DEFAULT_FOR, default=[])] = SelectSelector(
             SelectSelectorConfig(
-                options=[DEFAULT_FOR_OFF, DEFAULT_FOR_TABLETS, DEFAULT_FOR_MOBILE],
-                mode=SelectSelectorMode.DROPDOWN,
+                options=list(DEVICE_KINDS),
+                multiple=True,
+                mode=SelectSelectorMode.LIST,
                 translation_key=CONF_DEFAULT_FOR,
             )
         )

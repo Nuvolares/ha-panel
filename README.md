@@ -32,10 +32,10 @@ You can change the source dashboard and the timeout later under **Configure**.
 
 **Recommended: choose the devices centrally.** Go to **Settings → Devices & services → Panel → Configure**:
 
-- **Make Panel the default dashboard on**: *Only the devices ticked below*, *All tablets*, or *All phones and tablets*.
+- **Make Panel the default dashboard on all**: tick any combination of *Phones*, *Tablets* and *Computers*.
 - **Also make Panel the default on these devices**: a checklist of every browser and Home Assistant app that has opened Home Assistant since Panel was installed. Each entry shows the device type, app, user, and when it was last seen. If a device is missing, open Home Assistant on it once.
 
-Both settings combine. For example, you can pick *All tablets* and also tick one phone. A matching device opens Panel whenever Home Assistant starts or reloads on it, while everyone else keeps the normal default dashboard. You can still leave Panel through the sidebar on that device.
+Both settings combine. For example, you can tick *Tablets* and also tick one particular phone. A matching device opens Panel whenever Home Assistant starts or reloads on it, while everyone else keeps the normal default dashboard. You can still leave Panel through the sidebar on that device.
 
 To give a device a clearer name in the list, open Home Assistant on it once with `?panel_device=Kitchen%20Tablet` at the end of the URL. The name is remembered.
 

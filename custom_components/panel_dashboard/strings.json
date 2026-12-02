@@ -34,14 +34,14 @@
         "data": {
           "source_dashboard": "Show the cards of",
           "idle_timeout": "Return to the first view after",
-          "default_for": "Make Panel the default dashboard on",
+          "default_for": "Make Panel the default dashboard on all",
           "default_devices": "Also make Panel the default on these devices"
         },
         "data_description": {
           "source_dashboard": "Panel mirrors this dashboard.",
           "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off.",
-          "default_for": "Matching devices open Panel instead of your normal default dashboard whenever Home Assistant starts or is reloaded on them. You can still leave Panel through the sidebar.",
-          "default_devices": "Ticked devices open Panel by default, in addition to the group chosen above."
+          "default_for": "Tick any combination. Matching devices open Panel instead of your normal default dashboard whenever Home Assistant starts or is reloaded on them. You can still leave Panel through the sidebar.",
+          "default_devices": "Ticked devices open Panel by default, in addition to the groups ticked above."
         }
       }
     },
@@ -52,9 +52,9 @@
   "selector": {
     "default_for": {
       "options": {
-        "off": "Only the devices ticked below",
-        "tablets": "All tablets (plus the devices ticked below)",
-        "mobile": "All phones and tablets (plus the devices ticked below)"
+        "phone": "Phones",
+        "tablet": "Tablets",
+        "desktop": "Computers (desktop browsers)"
       }
     }
   }
