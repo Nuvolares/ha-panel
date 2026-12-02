@@ -78,7 +78,8 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_TAB_STYLE: str(merged.get(CONF_TAB_STYLE, DEFAULT_TAB_STYLE)),
         CONF_TAB_WIDTH: int(merged.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
         CONF_DOCK_ENABLED: bool(merged.get(CONF_DOCK_ENABLED, False)),
-        CONF_DOCK_ON_SCROLL: str(merged.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL)),
+        # "minimize" (0.5.0) was dropped: it now means "stay".
+        CONF_DOCK_ON_SCROLL: "fade" if merged.get(CONF_DOCK_ON_SCROLL) == "fade" else "stay",
         CONF_DOCK_WIDTH: int(merged.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
         CONF_DOCK_STYLE: str(merged.get(CONF_DOCK_STYLE) or ""),
     }

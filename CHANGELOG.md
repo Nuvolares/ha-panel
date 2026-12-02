@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — 2026-12-02
+
+- Bottom menu: removed the *Shrink to the current view's icon* scroll mode. The menu now stays visible by default, and *Fade out* is still available. A saved *Shrink* setting becomes *Stay*.
+
 ## 0.5.0 — 2026-12-02
 
 - New **bottom menu**: a floating, rounded bar at the bottom of the screen with one icon per view, and the current view highlighted. Home is pinned on the left, and the other views scroll sideways inside a configurable maximum width (default 90%), with faded edges when more are hidden. It glides back to the current view 2.5 s after you browse it without picking anything. It can stay, shrink to the current icon, or fade out while you scroll down, and it comes back on scroll up or tap. It uses the page tab style unless you give it its own. Cards get bottom padding so they can scroll clear of it.

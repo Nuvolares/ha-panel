@@ -1,7 +1,7 @@
 """Constants for Panel."""
 
 DOMAIN = "panel_dashboard"
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 # Where the frontend script is served from.
 STATIC_URL = "/panel_dashboard_static"
@@ -35,8 +35,8 @@ DEFAULT_IDLE_TIMEOUT = 60
 DEFAULT_TAB_STYLE = "background: rgba(38, 40, 52, 0.55);"
 DEFAULT_TAB_WIDTH = 33  # percent of the dashboard width
 # The bottom menu: a floating bar with an icon per view.
-DOCK_SCROLL_MODES = ["stay", "minimize", "fade"]
-DEFAULT_DOCK_ON_SCROLL = "minimize"
+DOCK_SCROLL_MODES = ["stay", "fade"]
+DEFAULT_DOCK_ON_SCROLL = "stay"
 DEFAULT_DOCK_WIDTH = 90  # maximum, percent of the dashboard width
 
 EVENT_LOVELACE_UPDATED = "lovelace_updated"

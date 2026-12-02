@@ -261,7 +261,9 @@ class PanelOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_DOCK_ON_SCROLL,
                     default=DEFAULT_DOCK_ON_SCROLL,
-                    description=suggest(current.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL)),
+                    description=suggest(
+                        "fade" if current.get(CONF_DOCK_ON_SCROLL) == "fade" else DEFAULT_DOCK_ON_SCROLL
+                    ),
                 ): SelectSelector(
                     SelectSelectorConfig(
                         options=list(DOCK_SCROLL_MODES),

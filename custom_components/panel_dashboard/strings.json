@@ -71,7 +71,7 @@
             },
             "data_description": {
               "dock_enabled": "Turns the bottom menu on or off for the whole Panel dashboard.",
-              "dock_on_scroll": "What the menu does while you scroll down a long page. It comes back when you scroll up or tap it.",
+              "dock_on_scroll": "Stay keeps the menu visible at all times. Fade out hides it while you scroll down a long page; it comes back when you scroll up or tap it.",
               "dock_width": "The widest the menu gets, as a share of the dashboard width. With more views than fit, the menu can be swiped sideways.",
               "dock_style": "CSS declarations for the menu. Leave empty to use the page tab's style. Example: background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);"
             }
@@ -94,7 +94,6 @@
     "dock_on_scroll": {
       "options": {
         "stay": "Stay as it is",
-        "minimize": "Shrink to the current view's icon",
         "fade": "Fade out"
       }
     }

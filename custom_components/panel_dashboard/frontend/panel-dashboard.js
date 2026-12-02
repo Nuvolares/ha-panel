@@ -380,7 +380,7 @@
   // ---- Bottom menu -----------------------------------------------------------
   // A floating bar at the bottom of the screen (not the page) with one icon per
   // view. The first view (Home) is pinned on the left; the rest scroll sideways
-  // when they don't fit. While you scroll down it can shrink or fade.
+  // when they don't fit. While you scroll down it can fade out.
   const DOCK_BUTTON = 52; // comfortably above the 44pt touch-target minimum
   const DOCK_PAD = 6;
   const DOCK_MARGIN = 12; // gap between the bar and the bottom edge
@@ -418,16 +418,11 @@
     .scroller.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
     .scroller.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
     .scroller.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-    /* Shrunk while scrolling: only the current view's icon. */
-    .bar.mini { padding: 4px; --mdc-icon-size: 22px; }
-    .bar.mini button:not(.current), .bar.mini .sep { display: none; }
-    .bar.mini button.current { width: 40px; height: 40px; background: none; }
-    .bar.mini .scroller { -webkit-mask-image: none; mask-image: none; }
     /* Faded while scrolling: nearly invisible; a tap brings it back. */
     .bar.faded { opacity: 0.12; transform: translateY(10px); }
   `;
   let dock = null; // { host, bar, home, scroller, buttons: Map(index -> button), sig }
-  let dockState = "open"; // open | mini | faded
+  let dockState = "open"; // open | faded
   let dockSnapTimer = null;
 
   const dockCfg = () => (cfg?.dock?.enabled ? cfg.dock : null);
@@ -436,7 +431,6 @@
     if (dockState === state) return;
     dockState = state;
     if (!dock) return;
-    dock.bar.classList.toggle("mini", state === "mini");
     dock.bar.classList.toggle("faded", state === "faded");
     if (state === "open") setTimeout(() => dockShowCurrent("auto"), 50);
   }
@@ -460,8 +454,8 @@
     b.addEventListener("click", (ev) => {
       ev.stopPropagation();
       lastActivity = Date.now();
-      if (dockState !== "open") {
-        setDockState("open"); // first tap just brings the menu back
+      if (dockState === "faded") {
+        setDockState("open"); // first tap on a faded menu just brings it back
         return;
       }
       const all = list();
@@ -519,7 +513,6 @@
       },
       { passive: true }
     );
-    if (dockState === "mini") bar.classList.add("mini");
     if (dockState === "faded") bar.classList.add("faded");
     return { host, bar, scroller, buttons };
   }
@@ -608,7 +601,7 @@
     }
   }
 
-  // Shrink/fade while scrolling down, come back on the way up. Works on the
+  // Fade while scrolling down, come back on the way up. Works on the
   // finger/wheel direction, so it doesn't matter which element scrolls.
   let dockTouch = null;
   function scrollsVertically(path) {
@@ -624,8 +617,8 @@
   }
   function dockScrolled(down) {
     const conf = dockCfg();
-    if (!conf || !dock || conf.on_scroll === "stay" || film) return;
-    if (down) setDockState(conf.on_scroll === "fade" ? "faded" : "mini");
+    if (!conf || !dock || conf.on_scroll !== "fade" || film) return;
+    if (down) setDockState("faded");
     else setDockState("open");
   }
   window.addEventListener(
