@@ -24,6 +24,7 @@ from .const import (
     CONF_TAB_HIDDEN,
     CONF_TAB_STYLE,
     CONF_TAB_WIDTH,
+    CONF_TAB_ICON,
     CONF_DOCK_ENABLED,
     CONF_DOCK_ON_SCROLL,
     CONF_DOCK_STYLE,
@@ -39,7 +40,6 @@ from .const import (
     DEFAULT_TAB_WIDTH,
     DEFAULT_DOCK_WIDTH,
     DEFAULT_DOCK_SIZE,
-    DEFAULT_DOCK_HIDE_AFTER,
     DEFAULT_TITLE,
     DOMAIN,
     EVENT_LOVELACE_UPDATED,
@@ -47,7 +47,14 @@ from .const import (
     STATIC_URL,
     VERSION,
 )
-from .devices import DATA_DEVICES, DeviceList, default_groups, device_list, is_default_for
+from .devices import (
+    DATA_DEVICES,
+    DeviceList,
+    default_groups,
+    device_list,
+    hide_after_seconds,
+    is_default_for,
+)
 from .mirror import (
     dashboards_collection,
     find_dashboard_item,
@@ -80,12 +87,13 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_TAB_HIDDEN: list(merged.get(CONF_TAB_HIDDEN, [])),
         CONF_TAB_STYLE: str(merged.get(CONF_TAB_STYLE, DEFAULT_TAB_STYLE)),
         CONF_TAB_WIDTH: int(merged.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
+        CONF_TAB_ICON: bool(merged.get(CONF_TAB_ICON, True)),
         CONF_DOCK_ENABLED: bool(merged.get(CONF_DOCK_ENABLED, False)),
         # "minimize" (0.5.0) was dropped: it now means "stay".
         CONF_DOCK_ON_SCROLL: "fade" if merged.get(CONF_DOCK_ON_SCROLL) == "fade" else "stay",
         CONF_DOCK_WIDTH: int(merged.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
         CONF_DOCK_SIZE: int(merged.get(CONF_DOCK_SIZE, DEFAULT_DOCK_SIZE)),
-        CONF_DOCK_HIDE_AFTER: int(merged.get(CONF_DOCK_HIDE_AFTER, DEFAULT_DOCK_HIDE_AFTER)),
+        CONF_DOCK_HIDE_AFTER: hide_after_seconds(merged),
         CONF_DOCK_STYLE: str(merged.get(CONF_DOCK_STYLE) or ""),
     }
 
@@ -250,6 +258,7 @@ async def ws_get_config(
                 "hidden": settings[CONF_TAB_HIDDEN],
                 "style": settings[CONF_TAB_STYLE],
                 "width": settings[CONF_TAB_WIDTH],
+                "show_icon": settings[CONF_TAB_ICON],
             },
             "dock": {
                 "enabled": settings[CONF_DOCK_ENABLED],

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — 2026-12-02
+
+- Bottom menu: **Put the menu away after** is now in seconds (0–3600, default 180). A value saved in minutes by 0.6.0 is converted.
+- Page tab: new **Show the view's icon** switch. Turn it off for just the title.
+
 ## 0.6.0 — 2026-12-02
 
 - Bottom menu: new **Button size** setting (40–88 px, default 60). The icons scale with it.

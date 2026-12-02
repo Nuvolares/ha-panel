@@ -37,6 +37,7 @@ from .const import (
     CONF_TAB_HIDDEN,
     CONF_TAB_STYLE,
     CONF_TAB_WIDTH,
+    CONF_TAB_ICON,
     CONF_DOCK_ENABLED,
     CONF_DOCK_ON_SCROLL,
     CONF_DOCK_STYLE,
@@ -59,7 +60,7 @@ from .const import (
     DEVICE_KINDS,
     DOMAIN,
 )
-from .devices import default_groups, device_label, device_list
+from .devices import default_groups, device_label, device_list, hide_after_seconds
 from .mirror import LOVELACE, MirrorDashboard, lovelace_dashboards, source_views, view_key
 
 SECTION_TAB = "page_tab"
@@ -204,6 +205,7 @@ class PanelOptionsFlow(OptionsFlow):
                         CONF_TAB_HIDDEN: hidden,
                         CONF_TAB_STYLE: (tab.get(CONF_TAB_STYLE) or DEFAULT_TAB_STYLE).strip(),
                         CONF_TAB_WIDTH: int(tab.get(CONF_TAB_WIDTH, DEFAULT_TAB_WIDTH)),
+                        CONF_TAB_ICON: bool(tab.get(CONF_TAB_ICON, True)),
                         CONF_DOCK_ENABLED: bool(dock.get(CONF_DOCK_ENABLED, False)),
                         CONF_DOCK_ON_SCROLL: dock.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL),
                         CONF_DOCK_WIDTH: int(dock.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
@@ -298,10 +300,10 @@ class PanelOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_DOCK_HIDE_AFTER,
                     default=DEFAULT_DOCK_HIDE_AFTER,
-                    description=suggest(current.get(CONF_DOCK_HIDE_AFTER, DEFAULT_DOCK_HIDE_AFTER)),
+                    description=suggest(hide_after_seconds(current)),
                 ): NumberSelector(
                     NumberSelectorConfig(
-                        min=0, max=60, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX
+                        min=0, max=3600, step=5, unit_of_measurement="s", mode=NumberSelectorMode.BOX
                     )
                 ),
                 vol.Optional(
@@ -338,6 +340,11 @@ class PanelOptionsFlow(OptionsFlow):
             ] = SelectSelector(
                 SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
             )
+        fields[
+            vol.Required(
+                CONF_TAB_ICON, default=True, description=suggest(bool(current.get(CONF_TAB_ICON, True)))
+            )
+        ] = BooleanSelector()
         fields[
             vol.Optional(
                 CONF_TAB_WIDTH,

@@ -291,7 +291,8 @@
     if (!tab?.enabled || index == null || index < 0) return null;
     const all = allViews();
     const view = all[index];
-    if (!view || (!view.title && !view.icon)) return null;
+    const showIcon = tab.show_icon !== false;
+    if (!view || (!view.title && !(showIcon && view.icon))) return null;
     if ((tab.hidden || []).includes(viewKey(all, index))) return null;
     return view;
   }
@@ -327,7 +328,7 @@
       "font-family:var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, sans-serif));" +
       "font-size:16px;font-weight:500;letter-spacing:0.2px;--mdc-icon-size:22px;" +
       (cfg?.tab?.style || "");
-    if (view.icon) {
+    if (view.icon && cfg?.tab?.show_icon !== false) {
       const icon = document.createElement("ha-icon");
       icon.icon = view.icon;
       icon.setAttribute("icon", view.icon);
@@ -380,7 +381,7 @@
       return;
     }
     const box = dashboardBox();
-    const sig = JSON.stringify([view.icon, view.title, cfg.tab.style, cfg.tab.width, Math.round(box.left), Math.round(box.width)]);
+    const sig = JSON.stringify([view.icon, view.title, cfg.tab.style, cfg.tab.width, cfg.tab.show_icon, Math.round(box.left), Math.round(box.width)]);
     if (tabEl?.isConnected && tabEl.parentNode === root.shadowRoot && tabEl.dataset.sig === sig) return;
     tabEl?.remove();
     tabEl = buildTab(view, box, "fixed");
@@ -807,9 +808,9 @@
       clearTimeout(dockSnapTimer);
       requestAnimationFrame(() => dockShowCurrent("smooth"));
     }
-    // Unused for a while: put it away (0 = never).
+    // Unused for a while: put it away (seconds; 0 = never).
     const hideAfter = Number(conf.hide_after) || 0;
-    if (hideAfter > 0 && dockState !== "hidden" && Date.now() - lastDockUse > hideAfter * 60000) {
+    if (hideAfter > 0 && dockState !== "hidden" && Date.now() - lastDockUse > hideAfter * 1000) {
       setDockState("hidden");
     }
     applyDockSpace();

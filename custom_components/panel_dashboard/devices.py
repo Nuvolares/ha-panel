@@ -9,7 +9,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DEVICE_KINDS, DOMAIN
+from .const import (
+    CONF_DOCK_HIDE_AFTER,
+    CONF_DOCK_HIDE_AFTER_MINUTES,
+    DEFAULT_DOCK_HIDE_AFTER,
+    DEVICE_KINDS,
+    DOMAIN,
+)
 
 STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}.devices"
@@ -91,3 +97,12 @@ def is_default_for(
     if device_id and device_id in selected:
         return True
     return kind in groups
+
+
+def hide_after_seconds(options: dict[str, Any]) -> int:
+    """Seconds before the bottom menu is put away; reads 0.6.0's minutes too."""
+    if CONF_DOCK_HIDE_AFTER in options:
+        return int(options[CONF_DOCK_HIDE_AFTER])
+    if CONF_DOCK_HIDE_AFTER_MINUTES in options:
+        return int(options[CONF_DOCK_HIDE_AFTER_MINUTES]) * 60
+    return DEFAULT_DOCK_HIDE_AFTER

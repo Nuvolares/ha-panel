@@ -1,7 +1,7 @@
 """Constants for Panel."""
 
 DOMAIN = "panel_dashboard"
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 
 # Where the frontend script is served from.
 STATIC_URL = "/panel_dashboard_static"
@@ -17,12 +17,14 @@ CONF_TAB_ENABLED = "tab_enabled"
 CONF_TAB_HIDDEN = "tab_hidden_views"
 CONF_TAB_STYLE = "tab_style"
 CONF_TAB_WIDTH = "tab_width"
+CONF_TAB_ICON = "tab_show_icon"
 CONF_DOCK_ENABLED = "dock_enabled"
 CONF_DOCK_ON_SCROLL = "dock_on_scroll"
 CONF_DOCK_WIDTH = "dock_width"
 CONF_DOCK_STYLE = "dock_style"
 CONF_DOCK_SIZE = "dock_size"
-CONF_DOCK_HIDE_AFTER = "dock_hide_after"
+CONF_DOCK_HIDE_AFTER = "dock_hide_after_seconds"
+CONF_DOCK_HIDE_AFTER_MINUTES = "dock_hide_after"  # 0.6.0 stored minutes under this key
 
 # Device groups that open Panel instead of the normal default dashboard.
 DEVICE_KINDS = ["phone", "tablet", "desktop"]
@@ -41,6 +43,6 @@ DOCK_SCROLL_MODES = ["stay", "fade"]
 DEFAULT_DOCK_ON_SCROLL = "stay"
 DEFAULT_DOCK_WIDTH = 90  # maximum, percent of the dashboard width
 DEFAULT_DOCK_SIZE = 60  # button size in px; icons scale with it
-DEFAULT_DOCK_HIDE_AFTER = 3  # minutes unused before it slides away (0 = never)
+DEFAULT_DOCK_HIDE_AFTER = 180  # seconds unused before it slides away (0 = never)
 
 EVENT_LOVELACE_UPDATED = "lovelace_updated"
