@@ -328,6 +328,26 @@
     return el;
   }
 
+  /** Tell Home Assistant which views Panel shows, so the options page can list them. */
+  let reportedViews = null;
+  function reportViews() {
+    if (!active()) return;
+    const all = allViews();
+    if (!all.length) return;
+    const views = all.map((v, i) => ({
+      key: viewKey(all, i).slice(0, 100),
+      title: String(v.title || v.path || "").slice(0, 100) || null,
+      icon: v.icon ? String(v.icon).slice(0, 100) : null,
+      subview: !!v.subview,
+    }));
+    const sig = JSON.stringify(views);
+    if (sig === reportedViews) return;
+    reportedViews = sig;
+    hass()
+      ?.callWS({ type: "panel_dashboard/views", views: views.slice(0, 100) })
+      .catch((err) => console.debug("Panel: couldn't report views", err));
+  }
+
   /** Show, refresh or remove the fixed tab for the view on screen. */
   function updateTab() {
     const root = huiRoot();
@@ -799,6 +819,7 @@
     wasOnDashboard = here;
     applyStyles();
     updateTab();
+    reportViews();
     renderDebug();
 
     if (!active() || !cfg.idle_timeout || film || gesture) return;

@@ -46,7 +46,7 @@
         "sections": {
           "page_tab": {
             "name": "Page tab",
-            "description": "A small tab hanging from the top edge of the screen, centred and a third of the screen wide, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it.",
+            "description": "A small tab hanging from the top edge of the screen, centred and a third of the screen wide, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it. If the \"Show it on these views\" list is missing, open the Panel dashboard on any device once, then reopen this page.",
             "data": {
               "tab_enabled": "Show the page tab",
               "tab_views": "Show it on these views",

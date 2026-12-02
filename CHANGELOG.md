@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-01
+
+- Page tab: the **Show it on these views** list (for leaving out views such as Home) was missing when Home Assistant couldn't read the source dashboard's config. Panel now tries more ways to read it, and otherwise falls back to the views a Panel device reports while showing the dashboard.
+
 ## 0.4.0 — 2026-12-01
 
 - New **page tab**: a tab hanging from the top edge, centred and a third of the dashboard wide, with rounded bottom corners. It shows the current view's icon and name. It can be switched on or off, left out on chosen views (such as Home), and styled with CSS (default `background: rgba(38, 40, 52, 0.55);`). Cards move down by 56 px, the height of Home Assistant's top bar, so it never covers them, and each page carries its own tab while swiping.

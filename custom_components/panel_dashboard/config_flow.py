@@ -83,6 +83,23 @@ def _settings_schema(hass: HomeAssistant, exclude: str | None) -> dict[Any, Any]
     }
 
 
+async def _view_entries(hass: HomeAssistant, source: str) -> list[dict[str, Any]]:
+    """Views for the page-tab list: read from the source dashboard, or else the
+    list a Panel tablet last reported (e.g. for an auto-generated Overview)."""
+    views = await source_views(hass, source)
+    if views:
+        return [
+            {
+                "key": view_key(views, i),
+                "title": v.get("title") or (str(v["path"]) if v.get("path") is not None else None),
+                "subview": bool(v.get("subview")),
+            }
+            for i, v in enumerate(views)
+        ]
+    devices = device_list(hass)
+    return list(devices.views) if devices else []
+
+
 class PanelConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up Panel."""
 
@@ -149,8 +166,8 @@ class PanelOptionsFlow(OptionsFlow):
         devices = device_list(self.hass)
         known = devices.sorted() if devices else []
         hidden = list(current.get(CONF_TAB_HIDDEN, []))
-        views = await source_views(self.hass, current.get(CONF_SOURCE, DEFAULT_SOURCE)) or []
-        view_keys = [view_key(views, i) for i in range(len(views))]
+        views = await _view_entries(self.hass, current.get(CONF_SOURCE, DEFAULT_SOURCE))
+        view_keys = [v["key"] for v in views]
         errors: dict[str, str] = {}
         if user_input is not None:
             tab = user_input.get(SECTION_TAB, {})

@@ -23,10 +23,22 @@ class DeviceList:
     def __init__(self, hass: HomeAssistant) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self.devices: dict[str, dict[str, Any]] = {}
+        # The views a Panel tablet last showed: [{key, title, icon, subview}].
+        # Fallback for the options page when the source config can't be read.
+        self.views: list[dict[str, Any]] = []
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.devices = dict(data.get("devices", {}))
+        self.views = list(data.get("views", []))
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: {"devices": self.devices, "views": self.views}, 5)
+
+    def set_views(self, views: list[dict[str, Any]]) -> None:
+        if views != self.views:
+            self.views = views
+            self._save()
 
     def seen(self, device_id: str, name: str, kind: str, user: str | None) -> None:
         """Record a visit; saves only when something changed (or once an hour)."""
@@ -39,7 +51,7 @@ class DeviceList:
             if same and last and now - last < SEEN_RESAVE:
                 return
         self.devices[device_id] = new
-        self._store.async_delay_save(lambda: {"devices": self.devices}, 5)
+        self._save()
 
     def sorted(self) -> list[tuple[str, dict[str, Any]]]:
         """Most recently seen first."""

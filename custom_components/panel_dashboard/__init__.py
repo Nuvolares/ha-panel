@@ -82,6 +82,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
     )
     websocket_api.async_register_command(hass, ws_get_config)
+    websocket_api.async_register_command(hass, ws_report_views)
     devices = DeviceList(hass)
     await devices.async_load()
     hass.data[DATA_DEVICES] = devices
@@ -235,3 +236,40 @@ async def ws_get_config(
             ),
         },
     )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/views",
+        vol.Required("views"): vol.All(
+            [
+                {
+                    vol.Required("key"): vol.All(str, vol.Length(max=100)),
+                    vol.Optional("title"): vol.Any(None, vol.All(str, vol.Length(max=100))),
+                    vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=100))),
+                    vol.Optional("subview"): bool,
+                }
+            ],
+            vol.Length(max=100),
+        ),
+    }
+)
+@callback
+def ws_report_views(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A Panel tablet tells us which views it shows, for the options page."""
+    devices = device_list(hass)
+    if devices is not None:
+        devices.set_views(
+            [
+                {
+                    "key": v["key"],
+                    "title": v.get("title"),
+                    "icon": v.get("icon"),
+                    "subview": bool(v.get("subview")),
+                }
+                for v in msg["views"]
+            ]
+        )
+    connection.send_result(msg["id"])

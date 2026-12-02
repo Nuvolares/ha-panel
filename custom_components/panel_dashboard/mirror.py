@@ -155,21 +155,42 @@ def remove_mirror(hass: HomeAssistant, url_path: str) -> None:
 
 async def source_views(hass: HomeAssistant, source: str | None) -> list[dict[str, Any]] | None:
     """The source dashboard's views (title, icon, path), or None if unreadable."""
-    dash = (lovelace_dashboards(hass) or {}).get(source_key(source))
-    if dash is None:
-        return None
-    try:
-        config = await dash.async_load(False)
-    except Exception:  # noqa: BLE001 - e.g. an auto-generated dashboard has no config
-        return None
-    views = config.get("views") if isinstance(config, dict) else None
-    return [v for v in views if isinstance(v, dict)] if isinstance(views, list) else None
+    registry = lovelace_dashboards(hass) or {}
+    key = source_key(source)
+    # The Overview has been registered under None and under "lovelace" over time.
+    candidates = [registry.get(key)]
+    if key is None:
+        candidates.append(registry.get(LOVELACE))
+    for dash in candidates:
+        if dash is None:
+            continue
+        if isinstance(dash, MirrorDashboard):
+            dash = dash.original
+        config: Any = None
+        for args in ((False,), ()):
+            try:
+                config = await dash.async_load(*args)
+                break
+            except TypeError:
+                continue  # different signature in this Home Assistant version
+            except Exception as err:  # noqa: BLE001 - e.g. an auto-generated dashboard
+                _LOGGER.debug("Couldn't read the views of %s: %r", source, err)
+                break
+        views = config.get("views") if isinstance(config, dict) else None
+        if isinstance(views, list):
+            return [v for v in views if isinstance(v, dict)]
+    _LOGGER.debug("No readable views for source dashboard %s", source)
+    return None
+
+
+def _path(view: dict[str, Any]) -> str:
+    path = view.get("path")
+    return "" if path is None else str(path)
 
 
 def view_key(views: list[dict[str, Any]], index: int) -> str:
     """Stable id of a view: its path if unique, else '#<position>'. Matches the JS."""
-    path = views[index].get("path")
-    path = "" if path is None else str(path)
-    if path and sum(1 for v in views if str(v.get("path") or "") == path) == 1:
+    path = _path(views[index])
+    if path and sum(1 for v in views if _path(v) == path) == 1:
         return path
     return f"#{index}"
