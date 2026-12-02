@@ -20,11 +20,15 @@ from .const import (
     CONF_DEFAULT_FOR,
     CONF_IDLE_TIMEOUT,
     CONF_SOURCE,
+    CONF_TAB_ENABLED,
+    CONF_TAB_HIDDEN,
+    CONF_TAB_STYLE,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_ICON,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
+    DEFAULT_TAB_STYLE,
     DEFAULT_TITLE,
     DOMAIN,
     EVENT_LOVELACE_UPDATED,
@@ -61,6 +65,9 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         CONF_IDLE_TIMEOUT: int(merged.get(CONF_IDLE_TIMEOUT, DEFAULT_IDLE_TIMEOUT)),
         CONF_DEFAULT_FOR: default_groups(merged.get(CONF_DEFAULT_FOR)),
         CONF_DEFAULT_DEVICES: list(merged.get(CONF_DEFAULT_DEVICES, [])),
+        CONF_TAB_ENABLED: bool(merged.get(CONF_TAB_ENABLED, False)),
+        CONF_TAB_HIDDEN: list(merged.get(CONF_TAB_HIDDEN, [])),
+        CONF_TAB_STYLE: str(merged.get(CONF_TAB_STYLE, DEFAULT_TAB_STYLE)),
     }
 
 
@@ -218,6 +225,11 @@ async def ws_get_config(
             "source": settings[CONF_SOURCE],
             "source_title": _dashboard_title(registry, settings[CONF_SOURCE]),
             "default_for": settings[CONF_DEFAULT_FOR],
+            "tab": {
+                "enabled": settings[CONF_TAB_ENABLED],
+                "hidden": settings[CONF_TAB_HIDDEN],
+                "style": settings[CONF_TAB_STYLE],
+            },
             "default_here": is_default_for(
                 settings[CONF_DEFAULT_FOR], settings[CONF_DEFAULT_DEVICES], device_id, kind
             ),

@@ -1,7 +1,7 @@
 """Constants for Panel."""
 
 DOMAIN = "panel_dashboard"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 
 # Where the frontend script is served from.
 STATIC_URL = "/panel_dashboard_static"
@@ -13,6 +13,9 @@ CONF_SOURCE = "source_dashboard"
 CONF_IDLE_TIMEOUT = "idle_timeout"
 CONF_DEFAULT_FOR = "default_for"
 CONF_DEFAULT_DEVICES = "default_devices"
+CONF_TAB_ENABLED = "tab_enabled"
+CONF_TAB_HIDDEN = "tab_hidden_views"
+CONF_TAB_STYLE = "tab_style"
 
 # Device groups that open Panel instead of the normal default dashboard.
 DEVICE_KINDS = ["phone", "tablet", "desktop"]
@@ -23,5 +26,7 @@ DEFAULT_ICON = "mdi:tablet-dashboard"
 # "lovelace" is the built-in Overview dashboard.
 DEFAULT_SOURCE = "lovelace"
 DEFAULT_IDLE_TIMEOUT = 60
+# The page tab: a small rounded tab at the top centre showing the view's icon and name.
+DEFAULT_TAB_STYLE = "background: rgba(38, 40, 52, 0.55);"
 
 EVENT_LOVELACE_UPDATED = "lovelace_updated"

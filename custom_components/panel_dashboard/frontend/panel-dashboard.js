@@ -62,6 +62,7 @@
       `sidebar shown: ${sidebarShown}  idle in: ${idleLeft}s`,
       `last gesture: ${lastEvent}`,
       `device: ${device.name} (${device.kind})  Panel default here: ${defaultNote}`,
+      `page tab: ${!cfg?.tab?.enabled ? "off" : tabView(currentIndex()) ? `shown (${viewKey(allViews(), currentIndex())})` : `not on this view (${viewKey(allViews(), currentIndex())})`}`,
     ].join("\n");
   }
 
@@ -129,8 +130,10 @@
       :host { --header-height: 0px !important; }
       :host .header { display: none !important; }
       :host #view {
-        padding-top: env(safe-area-inset-top) !important;
+        /* --panel-tab-space: room kept free for the page tab, when it shows */
+        padding-top: calc(env(safe-area-inset-top) + var(--panel-tab-space, 0px)) !important;
         min-height: 100vh !important;
+        box-sizing: border-box;
       }`,
   };
   const sheets = {};
@@ -253,6 +256,103 @@
     }, 30);
   }
 
+  // ---- Page tab ----------------------------------------------------------
+  // A small tab hanging from the top edge, centred and a third of the dashboard
+  // wide, with the view's icon and name. No taller than HA's own top bar
+  // (tab + gap = 56px), and the cards move down by that much so nothing overlaps.
+  const TAB_HEIGHT = 44;
+  const TAB_GAP = 12;
+  let tabEl = null;
+
+  /** Index of the view on screen, in the dashboard's full view list. */
+  function currentIndex() {
+    let segment = location.pathname.split("/")[2] || "";
+    try {
+      segment = decodeURIComponent(segment);
+    } catch (_) {
+      /* keep it as is */
+    }
+    return resolveIndex(allViews(), segment);
+  }
+
+  /** Same id the options page uses: the view's path if unique, else "#<position>". */
+  function viewKey(all, index) {
+    const path = all[index]?.path != null ? String(all[index].path) : "";
+    if (path && all.filter((v) => String(v.path ?? "") === path).length === 1) return path;
+    return `#${index}`;
+  }
+
+  /** The view if it should carry a tab, else null. */
+  function tabView(index) {
+    const tab = cfg?.tab;
+    if (!tab?.enabled || index == null || index < 0) return null;
+    const all = allViews();
+    const view = all[index];
+    if (!view || (!view.title && !view.icon)) return null;
+    if ((tab.hidden || []).includes(viewKey(all, index))) return null;
+    return view;
+  }
+  const tabSpace = (index) => (tabView(index) ? TAB_HEIGHT + TAB_GAP : 0);
+
+  /** Where the dashboard area is (it narrows when the sidebar is docked). */
+  function dashboardBox() {
+    const r = currentViewEl(viewContainer())?.getBoundingClientRect();
+    return r && r.width > 100 ? r : { left: 0, width: window.innerWidth };
+  }
+
+  function buildTab(view, box, position) {
+    const el = document.createElement("div");
+    el.className = "panel-dashboard-tab";
+    const width = box.width / 3;
+    el.style.cssText =
+      `position:${position};top:0;left:${box.left + (box.width - width) / 2}px;width:${width}px;` +
+      `height:calc(${TAB_HEIGHT}px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;` +
+      "box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;" +
+      "border-radius:0 0 16px 16px;color:#fff;z-index:4;pointer-events:none;overflow:hidden;" +
+      "font-family:var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, sans-serif));" +
+      "font-size:16px;font-weight:500;letter-spacing:0.2px;--mdc-icon-size:22px;" +
+      (cfg?.tab?.style || "");
+    if (view.icon) {
+      const icon = document.createElement("ha-icon");
+      icon.icon = view.icon;
+      icon.setAttribute("icon", view.icon);
+      icon.style.cssText = "flex:none;display:inline-flex;";
+      el.appendChild(icon);
+    }
+    if (view.title) {
+      const label = document.createElement("span");
+      label.textContent = view.title;
+      label.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+      el.appendChild(label);
+    }
+    return el;
+  }
+
+  /** Show, refresh or remove the fixed tab for the view on screen. */
+  function updateTab() {
+    const root = huiRoot();
+    const on = active();
+    const index = on ? currentIndex() : -1;
+    const view = on ? tabView(index) : null;
+    if (root) {
+      if (on) root.style.setProperty("--panel-tab-space", `${view ? TAB_HEIGHT + TAB_GAP : 0}px`);
+      else root.style.removeProperty("--panel-tab-space");
+    }
+    if (film) return; // the swipe strip draws its own tabs
+    if (!view || !root?.shadowRoot) {
+      tabEl?.remove();
+      tabEl = null;
+      return;
+    }
+    const box = dashboardBox();
+    const sig = JSON.stringify([view.icon, view.title, cfg.tab.style, Math.round(box.left), Math.round(box.width)]);
+    if (tabEl?.isConnected && tabEl.parentNode === root.shadowRoot && tabEl.dataset.sig === sig) return;
+    tabEl?.remove();
+    tabEl = buildTab(view, box, "fixed");
+    tabEl.dataset.sig = sig;
+    root.shadowRoot.appendChild(tabEl);
+  }
+
   // ---- Sidebar -----------------------------------------------------------
   function modalSidebar() {
     const m = main();
@@ -369,7 +469,7 @@
     return bg ? captureBackground(bg.parentNode) : captureBackground(container);
   }
 
-  function buildFrame(f, el, background) {
+  function buildFrame(f, el, background, index) {
     const frame = document.createElement("div");
     frame.style.cssText =
       "position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;" +
@@ -377,12 +477,16 @@
     const backdrop = document.createElement("div");
     backdrop.style.cssText = `position:absolute;top:0;left:0;width:100%;height:100%;${background}`;
     const holder = document.createElement("div");
-    // Same place and layout the view had inside Home Assistant (a flex column).
+    // Same place and layout the view had inside Home Assistant (a flex column),
+    // shifted if this view keeps a different amount of room for the page tab.
+    const top = f.rect.top - tabSpace(f.fromIndex) + tabSpace(index);
     holder.style.cssText =
-      `position:absolute;top:${f.rect.top}px;left:${f.rect.left}px;width:${f.rect.width}px;` +
+      `position:absolute;top:${top}px;left:${f.rect.left}px;width:${f.rect.width}px;` +
       "display:flex;flex-direction:column;";
     holder.appendChild(el);
     frame.append(backdrop, holder);
+    const tab = tabView(index);
+    if (tab) frame.appendChild(buildTab(tab, f.rect, "absolute"));
     f.strip.appendChild(frame);
     return { frame, backdrop, holder, el };
   }
@@ -416,6 +520,7 @@
       phase: "drag",
       pending: null,
       fromUrl: location.pathname + location.search,
+      fromIndex: currentIndex(),
     };
     if (plan.kind !== "film") return f; // edge / sidebar: a small rubber-band nudge
     f.rect = oldEl.getBoundingClientRect();
@@ -449,8 +554,8 @@
       `pointer-events:none;background:${f.pageBg || "transparent"};`;
     (huiRoot()?.shadowRoot || document.body).appendChild(strip);
     f.strip = strip;
-    f.oldFrame = buildFrame(f, f.oldEl, f.background);
-    f.newFrame = buildFrame(f, el, backgroundOf(f.container));
+    f.oldFrame = buildFrame(f, f.oldEl, f.background, f.fromIndex);
+    f.newFrame = buildFrame(f, el, backgroundOf(f.container), f.target.index);
     // HA sets the new view's background (and theme) a moment after the swap.
     const refresh = () => {
       if (film !== f || !f.newFrame) return;
@@ -545,6 +650,7 @@
     f.strip?.remove();
     setX(f.oldEl, null);
     if (film === f) film = null;
+    updateTab();
   }
 
   // ---- Gestures ------------------------------------------------------------
@@ -692,6 +798,7 @@
     }
     wasOnDashboard = here;
     applyStyles();
+    updateTab();
     renderDebug();
 
     if (!active() || !cfg.idle_timeout || film || gesture) return;
@@ -844,8 +951,9 @@
       }
     }
 
-    window.addEventListener("location-changed", () => setTimeout(applyStyles, 0));
-    window.addEventListener("popstate", () => setTimeout(applyStyles, 0));
+    const refresh = () => setTimeout(() => (applyStyles(), updateTab()), 0);
+    window.addEventListener("location-changed", refresh);
+    window.addEventListener("popstate", refresh);
     openAsDefault(h);
     setInterval(tick, TICK_MS);
     tick();

@@ -14,7 +14,9 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -23,6 +25,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
 )
 
 from .const import (
@@ -30,17 +33,23 @@ from .const import (
     CONF_DEFAULT_FOR,
     CONF_IDLE_TIMEOUT,
     CONF_SOURCE,
+    CONF_TAB_ENABLED,
+    CONF_TAB_HIDDEN,
+    CONF_TAB_STYLE,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_IDLE_TIMEOUT,
     DEFAULT_SOURCE,
+    DEFAULT_TAB_STYLE,
     DEFAULT_TITLE,
     DEFAULT_URL_PATH,
     DEVICE_KINDS,
     DOMAIN,
 )
 from .devices import default_groups, device_label, device_list
-from .mirror import LOVELACE, MirrorDashboard, lovelace_dashboards
+from .mirror import LOVELACE, MirrorDashboard, lovelace_dashboards, source_views, view_key
+
+SECTION_TAB = "page_tab"
 
 # Home Assistant requires a hyphen in dashboard URLs.
 URL_PATH_RE = re.compile(r"^[a-z0-9_]+(-[a-z0-9_]+)+$")
@@ -132,15 +141,23 @@ class PanelOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Edit source dashboard, idle timeout and which devices open Panel by default."""
+        """Edit source, idle timeout, default devices and the page tab."""
         url_path = self.config_entry.data[CONF_URL_PATH]
         current = dict(self.config_entry.options)
         current[CONF_DEFAULT_FOR] = default_groups(current.get(CONF_DEFAULT_FOR))
         selected = list(current.get(CONF_DEFAULT_DEVICES, []))
         devices = device_list(self.hass)
         known = devices.sorted() if devices else []
+        hidden = list(current.get(CONF_TAB_HIDDEN, []))
+        views = await source_views(self.hass, current.get(CONF_SOURCE, DEFAULT_SOURCE)) or []
+        view_keys = [view_key(views, i) for i in range(len(views))]
         errors: dict[str, str] = {}
         if user_input is not None:
+            tab = user_input.get(SECTION_TAB, {})
+            if "tab_views" in tab:
+                # Stored as the views to leave out, so new views get the tab.
+                shown = set(tab["tab_views"])
+                hidden = [key for key in view_keys if key not in shown]
             if user_input[CONF_SOURCE] == url_path:
                 errors[CONF_SOURCE] = "source_is_self"
             else:
@@ -151,6 +168,9 @@ class PanelOptionsFlow(OptionsFlow):
                         CONF_DEFAULT_FOR: default_groups(user_input.get(CONF_DEFAULT_FOR)),
                         # Without known devices the field isn't shown: keep what was there.
                         CONF_DEFAULT_DEVICES: list(user_input.get(CONF_DEFAULT_DEVICES, selected)),
+                        CONF_TAB_ENABLED: bool(tab.get(CONF_TAB_ENABLED, False)),
+                        CONF_TAB_HIDDEN: hidden,
+                        CONF_TAB_STYLE: (tab.get(CONF_TAB_STYLE) or DEFAULT_TAB_STYLE).strip(),
                     }
                 )
 
@@ -175,9 +195,50 @@ class PanelOptionsFlow(OptionsFlow):
                     mode=SelectSelectorMode.LIST,
                 )
             )
+        schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input or current)
+        schema = schema.extend(
+            {vol.Required(SECTION_TAB): section(self._tab_schema(current, views, view_keys), {"collapsed": False})}
+        )
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), user_input or current),
+            data_schema=schema,
             description_placeholders={"device_count": str(len(known))},
             errors=errors,
         )
+
+    @staticmethod
+    def _tab_schema(
+        current: dict[str, Any], views: list[dict[str, Any]], view_keys: list[str]
+    ) -> vol.Schema:
+        """The page tab section (suggested values set by hand: it's nested)."""
+
+        def suggest(value: Any) -> dict[str, Any]:
+            return {"suggested_value": value}
+
+        hidden = set(current.get(CONF_TAB_HIDDEN, []))
+        fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_TAB_ENABLED, default=False, description=suggest(bool(current.get(CONF_TAB_ENABLED)))
+            ): BooleanSelector(),
+        }
+        if views:
+            options = []
+            for index, view in enumerate(views):
+                name = view.get("title") or view.get("path") or f"View {index + 1}"
+                extra = " (subview)" if view.get("subview") else ""
+                options.append(SelectOptionDict(value=view_keys[index], label=f"{index + 1}. {name}{extra}"))
+            fields[
+                vol.Optional(
+                    "tab_views", default=[], description=suggest([k for k in view_keys if k not in hidden])
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
+            )
+        fields[
+            vol.Optional(
+                CONF_TAB_STYLE,
+                default=DEFAULT_TAB_STYLE,
+                description=suggest(current.get(CONF_TAB_STYLE, DEFAULT_TAB_STYLE)),
+            )
+        ] = TextSelector(TextSelectorConfig(multiline=True))
+        return vol.Schema(fields)

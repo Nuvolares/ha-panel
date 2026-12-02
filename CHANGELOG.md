@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-12-01
+
+- New **page tab**: a tab hanging from the top edge, centred and a third of the dashboard wide, with rounded bottom corners. It shows the current view's icon and name. It can be switched on or off, left out on chosen views (such as Home), and styled with CSS (default `background: rgba(38, 40, 52, 0.55);`). Cards move down by 56 px, the height of Home Assistant's top bar, so it never covers them, and each page carries its own tab while swiping.
+- The debug overlay shows whether the page tab is shown on the current view, and that view's id.
+
 ## 0.3.1 — 2026-12-01
 
 - Carousel swipe, rebuilt: Panel now moves both views on its own full-screen strip. Each frame carries its view's cards, background and theme, side by side, and the new view goes back to Home Assistant once it locks in. The swipe no longer depends on how Home Assistant lays out its view container, which never moved in 0.2.x and 0.3.0 (the "swiping cards away" look).

@@ -151,3 +151,25 @@ def remove_mirror(hass: HomeAssistant, url_path: str) -> None:
     current = registry.get(url_path)
     if isinstance(current, MirrorDashboard):
         registry[url_path] = current.original
+
+
+async def source_views(hass: HomeAssistant, source: str | None) -> list[dict[str, Any]] | None:
+    """The source dashboard's views (title, icon, path), or None if unreadable."""
+    dash = (lovelace_dashboards(hass) or {}).get(source_key(source))
+    if dash is None:
+        return None
+    try:
+        config = await dash.async_load(False)
+    except Exception:  # noqa: BLE001 - e.g. an auto-generated dashboard has no config
+        return None
+    views = config.get("views") if isinstance(config, dict) else None
+    return [v for v in views if isinstance(v, dict)] if isinstance(views, list) else None
+
+
+def view_key(views: list[dict[str, Any]], index: int) -> str:
+    """Stable id of a view: its path if unique, else '#<position>'. Matches the JS."""
+    path = views[index].get("path")
+    path = "" if path is None else str(path)
+    if path and sum(1 for v in views if str(v.get("path") or "") == path) == 1:
+        return path
+    return f"#{index}"

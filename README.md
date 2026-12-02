@@ -8,6 +8,7 @@ Panel adds a dashboard (`/wall-panel` by default) that shows **the same cards as
 - **Swipe between views like a carousel.** The views sit side by side like frames on a film strip, each with its own background, and they move together with your finger. Let go after about a quarter of the screen, or flick, and the next view locks in; otherwise it springs back. Swipe left for the next view and right for the previous one.
 - **The sidebar shows only when you ask for it.** On the first view, swipe right once more and the sidebar appears. Swipe left to hide it again.
 - **It goes back to the first view when idle.** After a set number of seconds without a touch (60 by default), the tablet returns to the first view and hides the sidebar.
+- **Optional page tab.** A small tab hangs from the top edge, centred, showing the current view's icon and name. Choose which views get it and style it with CSS.
 - **It can be the default dashboard on the devices you choose.** Pick phones, tablets or computers, and/or individual devices, from Home Assistant. Nothing needs setting on the devices themselves.
 
 Panel mirrors its source dashboard, so you never maintain a second copy: edit your normal dashboard and the tablet updates right away. Your other dashboards look and behave as usual.
@@ -31,7 +32,7 @@ Then go to **Settings → Devices & services → Add integration → Panel**. Af
 | Show the cards of | Overview | The dashboard Panel mirrors |
 | Return to the first view after | 60 s | `0` turns it off |
 
-Later, under **Configure**, you can change the source dashboard and the timeout, and choose which devices open Panel by default (see below).
+Later, under **Configure**, you can change the source dashboard and the timeout, choose which devices open Panel by default, and set up the page tab (see below).
 
 ## Make it the tablet's default
 
@@ -50,6 +51,16 @@ Other options:
 - Go to **Settings → Dashboards**, open the **Panel** row, and choose **Set as default**. This applies to every device. If you do this, set **Show the cards of** to a specific dashboard, so Panel doesn't end up mirroring itself.
 
 > A device is identified by its browser storage. Clearing the browser's data, or using a private window, makes it appear as a new device.
+
+## Page tab
+
+Turn it on under **Settings → Devices & services → Panel → Configure → Page tab**.
+
+- **What it looks like:** the tab is a third of the dashboard width and centred. It sits flush against the top edge of the screen, with rounded corners only at the bottom, so it looks like part of the screen. It shows the view's icon and name, taken from the view's own settings.
+- **Space:** together with its gap it uses 56 px, the same as Home Assistant's top bar. The cards move down by that much on views that show the tab, so it never covers them.
+- **Show it on these views:** untick views that don't need it, such as Home. Views you add later get the tab automatically.
+- **Tab style (CSS):** any CSS declarations. The default is `background: rgba(38, 40, 52, 0.55);` with white text. For example: `background: rgba(38, 40, 52, 0.55); color: #fff; backdrop-filter: blur(10px); border-radius: 0 0 20px 20px;`
+- **While swiping,** each page carries its own tab, so the tab slides along with its view.
 
 ## Tips
 

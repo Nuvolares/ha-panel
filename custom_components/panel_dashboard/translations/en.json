@@ -42,6 +42,22 @@
           "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off.",
           "default_for": "Tick any combination. Matching devices open Panel instead of your normal default dashboard whenever Home Assistant starts or is reloaded on them. You can still leave Panel through the sidebar.",
           "default_devices": "Ticked devices open Panel by default, in addition to the groups ticked above."
+        },
+        "sections": {
+          "page_tab": {
+            "name": "Page tab",
+            "description": "A small tab hanging from the top edge of the screen, centred and a third of the screen wide, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it.",
+            "data": {
+              "tab_enabled": "Show the page tab",
+              "tab_views": "Show it on these views",
+              "tab_style": "Tab style (CSS)"
+            },
+            "data_description": {
+              "tab_enabled": "Turns the page tab on or off for the whole Panel dashboard.",
+              "tab_views": "Untick views that don't need it, such as Home. Views you add later get the tab automatically.",
+              "tab_style": "CSS declarations for the tab, e.g. background: rgba(38, 40, 52, 0.55); color: #fff; border-radius: 0 0 20px 20px;"
+            }
+          }
         }
       }
     },
