@@ -1,7 +1,7 @@
 """Constants for Panel."""
 
 DOMAIN = "panel_dashboard"
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 
 # Where the frontend script is served from.
 STATIC_URL = "/panel_dashboard_static"
@@ -21,6 +21,8 @@ CONF_DOCK_ENABLED = "dock_enabled"
 CONF_DOCK_ON_SCROLL = "dock_on_scroll"
 CONF_DOCK_WIDTH = "dock_width"
 CONF_DOCK_STYLE = "dock_style"
+CONF_DOCK_SIZE = "dock_size"
+CONF_DOCK_HIDE_AFTER = "dock_hide_after"
 
 # Device groups that open Panel instead of the normal default dashboard.
 DEVICE_KINDS = ["phone", "tablet", "desktop"]
@@ -38,5 +40,7 @@ DEFAULT_TAB_WIDTH = 33  # percent of the dashboard width
 DOCK_SCROLL_MODES = ["stay", "fade"]
 DEFAULT_DOCK_ON_SCROLL = "stay"
 DEFAULT_DOCK_WIDTH = 90  # maximum, percent of the dashboard width
+DEFAULT_DOCK_SIZE = 60  # button size in px; icons scale with it
+DEFAULT_DOCK_HIDE_AFTER = 3  # minutes unused before it slides away (0 = never)
 
 EVENT_LOVELACE_UPDATED = "lovelace_updated"

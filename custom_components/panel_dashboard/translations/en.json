@@ -62,17 +62,21 @@
           },
           "bottom_menu": {
             "name": "Bottom menu",
-            "description": "A floating menu at the bottom of the screen with one icon per view. The current view is highlighted. The first view (Home) has a fixed spot on the left, and the rest can be swiped sideways when they don't all fit. The cards get extra room at the bottom so the last one can scroll clear of the menu.",
+            "description": "A floating menu at the bottom of the screen with one icon per view. The current view is highlighted. The first view (Home) has a fixed spot on the left, and the rest can be swiped sideways when they don't all fit. On pages that scroll, the cards get extra room at the bottom so the last one can scroll clear of the menu; pages that fit on screen stay as they are.",
             "data": {
               "dock_enabled": "Show the bottom menu",
               "dock_on_scroll": "While scrolling down",
               "dock_width": "Maximum width",
+              "dock_size": "Button size",
+              "dock_hide_after": "Put the menu away after",
               "dock_style": "Menu style (CSS)"
             },
             "data_description": {
               "dock_enabled": "Turns the bottom menu on or off for the whole Panel dashboard.",
               "dock_on_scroll": "Stay keeps the menu visible at all times. Fade out hides it while you scroll down a long page; it comes back when you scroll up or tap it.",
               "dock_width": "The widest the menu gets, as a share of the dashboard width. With more views than fit, the menu can be swiped sideways.",
+              "dock_size": "Size of each button; the icons scale with it. 44 px or more is comfortable to tap on a phone.",
+              "dock_hide_after": "Minutes without anyone touching the menu before it slides down out of sight, leaving a small handle at the bottom. Swipe up on the handle, or tap it, to bring the menu back. You can also swipe down on the menu to put it away. 0 keeps it visible.",
               "dock_style": "CSS declarations for the menu. Leave empty to use the page tab's style. Example: background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);"
             }
           }

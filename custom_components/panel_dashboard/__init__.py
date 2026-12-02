@@ -28,6 +28,8 @@ from .const import (
     CONF_DOCK_ON_SCROLL,
     CONF_DOCK_STYLE,
     CONF_DOCK_WIDTH,
+    CONF_DOCK_SIZE,
+    CONF_DOCK_HIDE_AFTER,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_ICON,
@@ -36,6 +38,8 @@ from .const import (
     DEFAULT_TAB_STYLE,
     DEFAULT_TAB_WIDTH,
     DEFAULT_DOCK_WIDTH,
+    DEFAULT_DOCK_SIZE,
+    DEFAULT_DOCK_HIDE_AFTER,
     DEFAULT_TITLE,
     DOMAIN,
     EVENT_LOVELACE_UPDATED,
@@ -80,6 +84,8 @@ def _settings(entry: ConfigEntry) -> dict[str, Any]:
         # "minimize" (0.5.0) was dropped: it now means "stay".
         CONF_DOCK_ON_SCROLL: "fade" if merged.get(CONF_DOCK_ON_SCROLL) == "fade" else "stay",
         CONF_DOCK_WIDTH: int(merged.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
+        CONF_DOCK_SIZE: int(merged.get(CONF_DOCK_SIZE, DEFAULT_DOCK_SIZE)),
+        CONF_DOCK_HIDE_AFTER: int(merged.get(CONF_DOCK_HIDE_AFTER, DEFAULT_DOCK_HIDE_AFTER)),
         CONF_DOCK_STYLE: str(merged.get(CONF_DOCK_STYLE) or ""),
     }
 
@@ -249,6 +255,8 @@ async def ws_get_config(
                 "enabled": settings[CONF_DOCK_ENABLED],
                 "on_scroll": settings[CONF_DOCK_ON_SCROLL],
                 "width": settings[CONF_DOCK_WIDTH],
+                "size": settings[CONF_DOCK_SIZE],
+                "hide_after": settings[CONF_DOCK_HIDE_AFTER],
                 "style": settings[CONF_DOCK_STYLE] or settings[CONF_TAB_STYLE],
             },
             "default_here": is_default_for(

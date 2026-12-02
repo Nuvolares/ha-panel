@@ -391,58 +391,60 @@
   // ---- Bottom menu -----------------------------------------------------------
   // A floating bar at the bottom of the screen (not the page) with one icon per
   // view. The first view (Home) is pinned on the left; the rest scroll sideways
-  // when they don't fit. While you scroll down it can fade out.
-  const DOCK_BUTTON = 70; // well above the 44pt touch-target minimum
+  // when they don't fit. After a few minutes unused it slides away, leaving a
+  // small grab handle: swipe up on it (or tap it) to bring the menu back.
   const DOCK_PAD = 6;
   const DOCK_MARGIN = 12; // gap between the bar and the bottom edge
-  const DOCK_SPACE = DOCK_BUTTON + DOCK_PAD * 2 + DOCK_MARGIN + 12; // room kept under the cards
+  const DOCK_HANDLE_SPACE = 28; // room kept under the cards while only the handle shows
   const DOCK_SNAP_BACK_MS = 2500;
-  const DOCK_CSS = `
+
+  const dockCfg = () => (cfg?.dock?.enabled ? cfg.dock : null);
+  /** Button size in px (configurable); icons scale with it. */
+  const dockSize = () => Math.min(88, Math.max(40, Math.round(Number(cfg?.dock?.size) || 60)));
+
+  function dockCss(size) {
+    const icon = Math.round(size * 0.53);
+    const inner = `max(calc(var(--panel-dock-radius, 16px) - ${DOCK_PAD}px), 4px)`;
+    const fade = (dir) =>
+      `linear-gradient(${dir}, #000 calc(100% - ${size + 12}px), transparent calc(100% - ${size}px))`;
+    const both =
+      `linear-gradient(to right, transparent ${size}px, #000 ${size + 12}px, ` +
+      `#000 calc(100% - ${size + 12}px), transparent calc(100% - ${size}px))`;
+    return `
     :host { all: initial; }
     .bar {
       display: flex; align-items: center; gap: 4px; padding: ${DOCK_PAD}px;
       max-width: 100%; box-sizing: border-box; border-radius: var(--panel-dock-radius, 16px);
       color: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
-      --mdc-icon-size: 37px;
-      transition: opacity 0.25s ease, transform 0.25s ease, padding 0.2s ease;
+      --mdc-icon-size: ${icon}px; pointer-events: auto;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 0.8, 0.25, 1);
       -webkit-user-select: none; user-select: none;
     }
     button {
       all: unset; box-sizing: border-box; flex: none; position: relative;
-      width: ${DOCK_BUTTON}px; height: ${DOCK_BUTTON}px; border-radius: max(calc(var(--panel-dock-radius, 16px) - ${DOCK_PAD}px), 4px);
+      width: ${size}px; height: ${size}px; border-radius: ${inner};
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; opacity: 0.72; -webkit-tap-highlight-color: transparent;
-      transition: background-color 0.2s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
+      transition: background-color 0.2s ease, opacity 0.2s ease;
     }
     button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
     button.current { opacity: 1; background: rgba(255, 255, 255, 0.2); }
     ha-icon { pointer-events: none; display: inline-flex; }
-    .label { font: 600 24px/1 var(--ha-font-family-body, Roboto, sans-serif); pointer-events: none; }
-    .sep { flex: none; width: 1px; height: 40px; margin: 0 6px; background: currentColor; opacity: 0.25; }
+    .label { font: 600 ${Math.round(size * 0.34)}px/1 var(--ha-font-family-body, Roboto, sans-serif); pointer-events: none; }
+    .sep { flex: none; width: 1px; height: ${Math.round(size * 0.57)}px; margin: 0 6px; background: currentColor; opacity: 0.25; }
     .wrap { position: relative; display: flex; min-width: 0; flex: 0 1 auto; }
     .scroller {
       display: flex; gap: 4px; min-width: 0; flex: 1 1 auto; position: relative;
-      overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-      scroll-snap-type: x proximity; overscroll-behavior-x: contain; border-radius: max(calc(var(--panel-dock-radius, 16px) - ${DOCK_PAD}px), 4px);
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-radius: ${inner};
+      scroll-snap-type: x proximity; overscroll-behavior-x: contain;
     }
     .scroller::-webkit-scrollbar { display: none; }
     .scroller > button { scroll-snap-align: center; }
     /* More icons hidden on a side: the last visible slot there becomes a pulsing arrow. */
-    .wrap.more-right .scroller {
-      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
-      mask-image: linear-gradient(to right, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
-    }
-    .wrap.more-left .scroller {
-      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
-      mask-image: linear-gradient(to left, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
-    }
-    .wrap.more-left.more-right .scroller {
-      -webkit-mask-image: linear-gradient(to right, transparent ${DOCK_BUTTON}px, #000 ${DOCK_BUTTON + 12}px, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
-      mask-image: linear-gradient(to right, transparent ${DOCK_BUTTON}px, #000 ${DOCK_BUTTON + 12}px, #000 calc(100% - ${DOCK_BUTTON + 12}px), transparent calc(100% - ${DOCK_BUTTON}px));
-    }
-    button.arrow {
-      position: absolute; top: 0; display: none; opacity: 1; background: none; --mdc-icon-size: 40px;
-    }
+    .wrap.more-right .scroller { -webkit-mask-image: ${fade("to right")}; mask-image: ${fade("to right")}; }
+    .wrap.more-left .scroller { -webkit-mask-image: ${fade("to left")}; mask-image: ${fade("to left")}; }
+    .wrap.more-left.more-right .scroller { -webkit-mask-image: ${both}; mask-image: ${both}; }
+    button.arrow { position: absolute; top: 0; display: none; opacity: 1; background: none; --mdc-icon-size: ${Math.round(size * 0.57)}px; }
     button.arrow.right { right: 0; }
     button.arrow.left { left: 0; }
     .wrap.more-right button.arrow.right, .wrap.more-left button.arrow.left { display: flex; }
@@ -456,24 +458,93 @@
       0%, 100% { transform: translateX(3px); opacity: 0.55; }
       50% { transform: translateX(-5px); opacity: 1; }
     }
-    @media (prefers-reduced-motion: reduce) {
-      button.arrow ha-icon { animation: none; }
-    }
     /* Faded while scrolling: nearly invisible; a tap brings it back. */
     .bar.faded { opacity: 0.12; transform: translateY(10px); }
+    /* Put away: slid below the screen edge; only the handle stays. */
+    .bar.hidden {
+      opacity: 0; pointer-events: none;
+      transform: translateY(calc(100% + ${DOCK_MARGIN + 16}px + env(safe-area-inset-bottom)));
+    }
+    /* The grab handle: a short pill like the one on iOS/Android sheets. It sits a
+       little above the screen edge, clear of the phone's own home gesture area,
+       with a generous invisible touch area around it. */
+    .handle {
+      position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+      width: 160px; height: 48px; display: none; pointer-events: auto;
+      align-items: flex-end; justify-content: center; padding-bottom: 10px; box-sizing: border-box;
+      cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    .handle::after {
+      content: ""; width: 48px; height: 5px; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 1px 6px rgba(0, 0, 0, 0.35);
+    }
+    .handle.show { display: flex; animation: panel-handle-hint 1.6s ease-in-out 0.4s 2; }
+    @keyframes panel-handle-hint {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      30% { transform: translateX(-50%) translateY(-6px); }
+      60% { transform: translateX(-50%) translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button.arrow ha-icon, .handle.show { animation: none; }
+    }
   `;
-  let dock = null; // { host, bar, home, scroller, buttons: Map(index -> button), sig }
-  let dockState = "open"; // open | faded
-  let dockSnapTimer = null;
+  }
 
-  const dockCfg = () => (cfg?.dock?.enabled ? cfg.dock : null);
+  let dock = null; // { host, bar, wrap, scroller, handle, buttons: Map(index -> button), sig, size }
+  let dockState = "open"; // open | faded | hidden
+  let dockSnapTimer = null;
+  let lastDockUse = Date.now();
+
+  /** Room kept free under the cards, if the page scrolls at all. */
+  function dockSpace(size) {
+    if (dockState === "hidden") return DOCK_HANDLE_SPACE;
+    return size + DOCK_PAD * 2 + DOCK_MARGIN + 12;
+  }
+
+  /** Does the view's own content run past the bottom of the screen? Measured
+   *  without the menu's room, so a page that fits never turns scrollable. */
+  function pageOverflows() {
+    const container = viewContainer();
+    const el = currentViewEl(container);
+    if (!el) return false;
+    const top = parseFloat(getComputedStyle(container).paddingTop) || 0;
+    return top + el.getBoundingClientRect().height > window.innerHeight + 1;
+  }
+
+  function applyDockSpace() {
+    const root = huiRoot();
+    if (!root) return;
+    if (!active()) {
+      root.style.removeProperty("--panel-dock-space");
+      return;
+    }
+    const space = dock && pageOverflows() ? dockSpace(dock.size) : 0;
+    root.style.setProperty("--panel-dock-space", `${space}px`);
+  }
 
   function setDockState(state) {
+    if (state === "open") lastDockUse = Date.now();
     if (dockState === state) return;
     dockState = state;
     if (!dock) return;
     dock.bar.classList.toggle("faded", state === "faded");
+    dock.bar.classList.toggle("hidden", state === "hidden");
+    dock.handle.classList.toggle("show", state === "hidden");
+    dock.bar.setAttribute("aria-hidden", String(state === "hidden"));
+    applyDockSpace();
     if (state === "open") setTimeout(() => dockShowCurrent("auto"), 50);
+  }
+
+  /** A touch on the menu: counts as use; a faded menu just comes back. */
+  function dockTouched() {
+    lastActivity = Date.now();
+    lastDockUse = Date.now();
+    if (dockState === "faded") {
+      setDockState("open");
+      return true;
+    }
+    return false;
   }
 
   function dockButton(view, index, list) {
@@ -494,11 +565,7 @@
     }
     b.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      lastActivity = Date.now();
-      if (dockState === "faded") {
-        setDockState("open"); // first tap on a faded menu just brings it back
-        return;
-      }
+      if (dockTouched()) return; // first tap on a faded menu only brings it back
       const all = list();
       const pos = currentPosition(all);
       const target = all.find((v) => v.index === index);
@@ -510,13 +577,13 @@
     return b;
   }
 
-  function buildDock(root, list) {
+  function buildDock(root, list, size) {
     const host = document.createElement("div");
     host.className = "panel-dashboard-dock";
     host.setAttribute("data-panel-noswipe", ""); // swiping the menu never changes the view
     const shadow = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = DOCK_CSS;
+    style.textContent = dockCss(size);
     const bar = document.createElement("div");
     bar.className = "bar";
     bar.setAttribute("role", "navigation");
@@ -553,24 +620,26 @@
       arrow.appendChild(icon);
       arrow.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        lastActivity = Date.now();
-        if (dockState === "faded") {
-          setDockState("open");
-          return;
-        }
-        const step = Math.max(DOCK_BUTTON, scroller.clientWidth - 2 * DOCK_BUTTON);
+        if (dockTouched()) return;
+        const step = Math.max(size, scroller.clientWidth - 2 * size);
         scroller.scrollBy({ left: side === "right" ? step : -step, behavior: "smooth" });
       });
       wrap.appendChild(arrow);
     }
     if (list.length > 1) bar.appendChild(wrap);
-    shadow.append(style, bar);
+
+    const handle = document.createElement("div");
+    handle.className = "handle";
+    handle.setAttribute("role", "button");
+    handle.setAttribute("aria-label", "Show menu");
+    shadow.append(style, bar, handle);
     root.shadowRoot.appendChild(host);
 
     scroller.addEventListener(
       "scroll",
       () => {
         lastActivity = Date.now();
+        lastDockUse = Date.now();
         dockEdges();
         // Looked around but didn't pick anything: glide back to the current view.
         clearTimeout(dockSnapTimer);
@@ -578,8 +647,66 @@
       },
       { passive: true }
     );
-    if (dockState === "faded") bar.classList.add("faded");
-    return { host, bar, wrap, scroller, buttons };
+
+    // Swipe down on the menu: put it away now.
+    let barTouch = null;
+    bar.addEventListener(
+      "touchstart",
+      (ev) => {
+        const t = ev.touches[0];
+        barTouch = t ? { x: t.clientX, y: t.clientY } : null;
+        lastDockUse = Date.now();
+      },
+      { passive: true }
+    );
+    bar.addEventListener(
+      "touchmove",
+      (ev) => {
+        const t = ev.touches[0];
+        if (!barTouch || !t) return;
+        const dx = t.clientX - barTouch.x;
+        const dy = t.clientY - barTouch.y;
+        if (dy > 28 && dy > Math.abs(dx) * 1.5) {
+          barTouch = null;
+          setDockState("hidden");
+        }
+      },
+      { passive: true }
+    );
+
+    // Swipe up on the handle (or tap it): bring the menu back.
+    let handleTouch = null;
+    handle.addEventListener(
+      "touchstart",
+      (ev) => {
+        const t = ev.touches[0];
+        handleTouch = t ? t.clientY : null;
+        lastActivity = Date.now();
+      },
+      { passive: true }
+    );
+    handle.addEventListener(
+      "touchmove",
+      (ev) => {
+        const t = ev.touches[0];
+        if (handleTouch === null || !t) return;
+        if (handleTouch - t.clientY > 16) {
+          handleTouch = null;
+          setDockState("open");
+        }
+      },
+      { passive: true }
+    );
+    handle.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      lastActivity = Date.now();
+      setDockState("open");
+    });
+
+    bar.classList.toggle("faded", dockState === "faded");
+    bar.classList.toggle("hidden", dockState === "hidden");
+    handle.classList.toggle("show", dockState === "hidden");
+    return { host, bar, wrap, scroller, handle, buttons, size };
   }
 
   /** Show an arrow on each side that has more icons hidden. */
@@ -603,8 +730,8 @@
     const left = b.offsetLeft;
     const right = left + b.offsetWidth;
     // An arrow covers the outermost slot on a side with more icons.
-    const coverLeft = dock.wrap.classList.contains("more-left") ? DOCK_BUTTON : 0;
-    const coverRight = dock.wrap.classList.contains("more-right") ? DOCK_BUTTON : 0;
+    const coverLeft = dock.wrap.classList.contains("more-left") ? dock.size : 0;
+    const coverRight = dock.wrap.classList.contains("more-right") ? dock.size : 0;
     if (left >= s.scrollLeft + coverLeft && right <= s.scrollLeft + s.clientWidth - coverRight) return;
     s.scrollTo({ left: left - (s.clientWidth - b.offsetWidth) / 2, behavior });
   }
@@ -622,20 +749,27 @@
     const on = active() && !!conf;
     const list = on ? views() : [];
     const show = on && list.length > 1;
-    if (root) {
-      if (active()) root.style.setProperty("--panel-dock-space", `${show ? DOCK_SPACE : 0}px`);
-      else root.style.removeProperty("--panel-dock-space");
-    }
     if (!show || !root?.shadowRoot) {
+      if (dock) {
+        // Leaving Panel (or menu off): next time it starts out open.
+        dockState = "open";
+        lastDockUse = Date.now();
+      }
       removeDock();
+      applyDockSpace();
       return;
     }
+    const size = dockSize();
     const all = allViews();
-    const sig = JSON.stringify([list.map((v) => [v.index, all[v.index]?.icon, all[v.index]?.title]), conf.style]);
+    const sig = JSON.stringify([
+      list.map((v) => [v.index, all[v.index]?.icon, all[v.index]?.title]),
+      conf.style,
+      size,
+    ]);
     if (!dock || dock.sig !== sig || dock.host.parentNode !== root.shadowRoot) {
       const scrollLeft = dock?.scroller.scrollLeft || 0;
       removeDock();
-      dock = buildDock(root, list);
+      dock = buildDock(root, list, size);
       dock.sig = sig;
       dock.bar.style.cssText += conf.style || "";
       // Same corner radius as the page tab's bottom corners, all round. Only when
@@ -650,12 +784,13 @@
       });
     }
     // Position: centred over the dashboard, floating above the bottom edge.
+    // The host itself lets touches through; only the bar and handle take them.
     const box = dashboardBox();
     const pct = Math.min(100, Math.max(30, Number(conf.width) || 90));
     const pos =
       `position:fixed;z-index:6;left:${box.left + box.width / 2}px;transform:translateX(-50%);` +
       `bottom:calc(${DOCK_MARGIN}px + env(safe-area-inset-bottom));max-width:${(box.width * pct) / 100}px;` +
-      "display:block;";
+      "display:block;pointer-events:none;";
     if (dock.host.style.cssText !== pos) dock.host.style.cssText = pos;
     // Highlight the current view.
     const current = list[currentPosition(list)]?.index;
@@ -668,10 +803,16 @@
       else b.removeAttribute("aria-current");
     }
     if (changed) {
-      setDockState("open"); // new view: show the full menu again
+      if (dockState === "faded") setDockState("open"); // new view: a faded menu comes back
       clearTimeout(dockSnapTimer);
       requestAnimationFrame(() => dockShowCurrent("smooth"));
     }
+    // Unused for a while: put it away (0 = never).
+    const hideAfter = Number(conf.hide_after) || 0;
+    if (hideAfter > 0 && dockState !== "hidden" && Date.now() - lastDockUse > hideAfter * 60000) {
+      setDockState("hidden");
+    }
+    applyDockSpace();
   }
 
   // Fade while scrolling down, come back on the way up. Works on the
@@ -690,7 +831,7 @@
   }
   function dockScrolled(down) {
     const conf = dockCfg();
-    if (!conf || !dock || conf.on_scroll !== "fade" || film) return;
+    if (!conf || !dock || conf.on_scroll !== "fade" || film || dockState === "hidden") return;
     if (down) setDockState("faded");
     else setDockState("open");
   }

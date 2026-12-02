@@ -68,9 +68,11 @@ Turn it on under **Settings → Devices & services → Panel → Configure → P
 Turn it on under **Settings → Devices & services → Panel → Configure → Bottom menu**.
 
 - **What it shows:** one icon per view you can swipe to (no subviews, no views hidden from the current user), with the current one highlighted. A view without an icon shows its first letter. Tapping an icon goes to that view.
-- **Where it sits:** floating above the bottom edge of the *screen*, centred over the dashboard, so it stays put while the page scrolls. The cards get extra room at the bottom so the last card can always scroll clear of it. The buttons are 70 px with 37 px icons, easy to hit on a phone.
+- **Where it sits:** floating above the bottom edge of the *screen*, centred over the dashboard, so it stays put while the page scrolls. On pages that scroll anyway, the cards get extra room at the bottom so the last card can scroll clear of it. Pages that fit on the screen are left alone, so the menu never makes a page scrollable.
+- **Button size:** 40–88 px (default 60). The icons scale with it.
 - **Many views:** the first view (Home) keeps a fixed spot on the left. If the rest don't fit within the **Maximum width** (90% of the dashboard by default), you can swipe through them. A gently pulsing arrow takes the place of the last visible icon on any side with more, and tapping it pages along. If you swipe through the menu and don't pick anything, it glides back after 2.5 seconds so the current view is visible again.
 - **While scrolling down:** *Stay as it is* (default) or *Fade out*. A faded menu comes back when you scroll up or tap it; that first tap only brings it back.
+- **Putting it away:** after **Put the menu away after** minutes without anyone touching the menu (default 3; 0 = never), it slides down out of sight. A small pill-shaped grab handle stays at the bottom, like the handle on iOS and Android sheets. Swipe up on the handle, or tap it, to bring the menu back. You can also swipe down on the menu to put it away straight away. On phones, the handle sits a little above the very bottom edge, which the phone keeps for its own home gesture.
 - **Menu style (CSS):** leave empty to use the page tab's style, or enter your own CSS, e.g. `background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);`. With the tab's style, the menu also uses the same corner radius as the tab's bottom corners, so the two match.
 - **While swiping between views,** the menu stays in place and its highlight moves to the new view.
 

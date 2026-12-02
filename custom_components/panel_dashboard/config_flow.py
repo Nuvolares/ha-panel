@@ -41,6 +41,8 @@ from .const import (
     CONF_DOCK_ON_SCROLL,
     CONF_DOCK_STYLE,
     CONF_DOCK_WIDTH,
+    CONF_DOCK_SIZE,
+    CONF_DOCK_HIDE_AFTER,
     CONF_TITLE,
     CONF_URL_PATH,
     DEFAULT_IDLE_TIMEOUT,
@@ -49,6 +51,8 @@ from .const import (
     DEFAULT_TAB_WIDTH,
     DEFAULT_DOCK_ON_SCROLL,
     DEFAULT_DOCK_WIDTH,
+    DEFAULT_DOCK_SIZE,
+    DEFAULT_DOCK_HIDE_AFTER,
     DOCK_SCROLL_MODES,
     DEFAULT_TITLE,
     DEFAULT_URL_PATH,
@@ -203,6 +207,8 @@ class PanelOptionsFlow(OptionsFlow):
                         CONF_DOCK_ENABLED: bool(dock.get(CONF_DOCK_ENABLED, False)),
                         CONF_DOCK_ON_SCROLL: dock.get(CONF_DOCK_ON_SCROLL, DEFAULT_DOCK_ON_SCROLL),
                         CONF_DOCK_WIDTH: int(dock.get(CONF_DOCK_WIDTH, DEFAULT_DOCK_WIDTH)),
+                        CONF_DOCK_SIZE: int(dock.get(CONF_DOCK_SIZE, DEFAULT_DOCK_SIZE)),
+                        CONF_DOCK_HIDE_AFTER: int(dock.get(CONF_DOCK_HIDE_AFTER, DEFAULT_DOCK_HIDE_AFTER)),
                         CONF_DOCK_STYLE: (dock.get(CONF_DOCK_STYLE) or "").strip(),
                     }
                 )
@@ -278,6 +284,24 @@ class PanelOptionsFlow(OptionsFlow):
                 ): NumberSelector(
                     NumberSelectorConfig(
                         min=30, max=100, step=1, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER
+                    )
+                ),
+                vol.Optional(
+                    CONF_DOCK_SIZE,
+                    default=DEFAULT_DOCK_SIZE,
+                    description=suggest(current.get(CONF_DOCK_SIZE, DEFAULT_DOCK_SIZE)),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=40, max=88, step=2, unit_of_measurement="px", mode=NumberSelectorMode.SLIDER
+                    )
+                ),
+                vol.Optional(
+                    CONF_DOCK_HIDE_AFTER,
+                    default=DEFAULT_DOCK_HIDE_AFTER,
+                    description=suggest(current.get(CONF_DOCK_HIDE_AFTER, DEFAULT_DOCK_HIDE_AFTER)),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0, max=60, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX
                     )
                 ),
                 vol.Optional(

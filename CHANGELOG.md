@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — 2026-12-02
+
+- Bottom menu: new **Button size** setting (40–88 px, default 60). The icons scale with it.
+- Bottom menu: after a set number of minutes unused (default 3; 0 = never) it slides away, leaving a small grab handle at the bottom. Swipe up on the handle or tap it to bring the menu back, and swipe down on the menu to put it away yourself. The handle sits clear of the phone's own home-gesture area.
+- Bottom menu: the extra room below the cards is only added on pages that already scroll. Pages that fit on screen no longer become scrollable because of the menu. While the menu is put away, only a sliver of room is kept for the handle.
+
 ## 0.5.3 — 2026-12-02
 
 - Bottom menu corners now match the page tab's bottom-corner radius (16 px by default, or whatever the tab style sets) instead of being fully round. The current-view highlight and the arrows use a matching inner radius.
