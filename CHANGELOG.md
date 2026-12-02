@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 — 2026-12-02
+
+- Bottom menu corners now match the page tab's bottom-corner radius (16 px by default, or whatever the tab style sets) instead of being fully round. The current-view highlight and the arrows use a matching inner radius.
+
 ## 0.5.2 — 2026-12-02
 
 - Bottom menu is a third larger: 70 px buttons with 37 px icons.

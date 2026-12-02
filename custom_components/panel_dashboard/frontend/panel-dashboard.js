@@ -297,6 +297,17 @@
   }
   const tabSpace = (index) => (tabView(index) ? TAB_HEIGHT + TAB_GAP : 0);
 
+  /** The tab's bottom-corner radius (16px unless its CSS says otherwise). */
+  function tabRadius() {
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "position:absolute;visibility:hidden;border-radius:0 0 16px 16px;" + (cfg?.tab?.style || "");
+    document.body.appendChild(probe);
+    const r = getComputedStyle(probe).borderBottomLeftRadius || "16px";
+    probe.remove();
+    return r.split(" ")[0] || "16px";
+  }
+
   /** Where the dashboard area is (it narrows when the sidebar is docked). */
   function dashboardBox() {
     const r = currentViewEl(viewContainer())?.getBoundingClientRect();
@@ -390,7 +401,7 @@
     :host { all: initial; }
     .bar {
       display: flex; align-items: center; gap: 4px; padding: ${DOCK_PAD}px;
-      max-width: 100%; box-sizing: border-box; border-radius: 999px;
+      max-width: 100%; box-sizing: border-box; border-radius: var(--panel-dock-radius, 16px);
       color: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
       --mdc-icon-size: 37px;
       transition: opacity 0.25s ease, transform 0.25s ease, padding 0.2s ease;
@@ -398,7 +409,7 @@
     }
     button {
       all: unset; box-sizing: border-box; flex: none; position: relative;
-      width: ${DOCK_BUTTON}px; height: ${DOCK_BUTTON}px; border-radius: 50%;
+      width: ${DOCK_BUTTON}px; height: ${DOCK_BUTTON}px; border-radius: max(calc(var(--panel-dock-radius, 16px) - ${DOCK_PAD}px), 4px);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; opacity: 0.72; -webkit-tap-highlight-color: transparent;
       transition: background-color 0.2s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
@@ -412,7 +423,7 @@
     .scroller {
       display: flex; gap: 4px; min-width: 0; flex: 1 1 auto; position: relative;
       overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-      scroll-snap-type: x proximity; overscroll-behavior-x: contain; border-radius: 999px;
+      scroll-snap-type: x proximity; overscroll-behavior-x: contain; border-radius: max(calc(var(--panel-dock-radius, 16px) - ${DOCK_PAD}px), 4px);
     }
     .scroller::-webkit-scrollbar { display: none; }
     .scroller > button { scroll-snap-align: center; }
@@ -627,6 +638,11 @@
       dock = buildDock(root, list);
       dock.sig = sig;
       dock.bar.style.cssText += conf.style || "";
+      // Same corner radius as the page tab's bottom corners, all round. Only when
+      // the menu borrows the tab's style; its own CSS may set its own radius.
+      const radius = tabRadius();
+      dock.bar.style.setProperty("--panel-dock-radius", radius);
+      if (!conf.style || conf.style === cfg?.tab?.style) dock.bar.style.borderRadius = radius;
       dock.scroller.scrollLeft = scrollLeft;
       requestAnimationFrame(() => {
         dockEdges();
