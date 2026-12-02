@@ -1,9 +1,9 @@
 # Changelog
 
-
 ## 0.2.3 — 2026-12-01
 
 - Real carousel: the incoming view now actually moves. Home Assistant's view container is an inline element, and browsers ignore transforms on inline elements, so it stayed put under the outgoing view (the "stacked cards" look). During a swipe it is now a full-screen block, so the next view and its background slide in attached to the current one.
+
 ## 0.2.2 — 2026-12-01
 
 - Film strip, done properly: each view moves as one frame together with its own background. The incoming frame is Home Assistant's whole view container (cards and background), and the outgoing frame carries a copy of the dashboard background as it looked when the drag started.
