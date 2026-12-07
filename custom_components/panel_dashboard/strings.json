@@ -33,13 +33,15 @@
         "description": "Panel knows {device_count} device(s): every browser or Home Assistant app that has opened Home Assistant since Panel was installed. A device missing from the list? Open Home Assistant on it once, then come back here.",
         "data": {
           "source_dashboard": "Show the cards of",
-          "idle_timeout": "Return to the first view after",
+          "idle_timeout": "Return to the main page after",
+          "home_view": "Main page",
           "default_for": "Make Panel the default dashboard on all",
           "default_devices": "Also make Panel the default on these devices"
         },
         "data_description": {
           "source_dashboard": "Panel mirrors this dashboard.",
-          "idle_timeout": "Seconds without a touch before the tablet goes back to the first view and hides the sidebar. 0 turns this off.",
+          "idle_timeout": "Seconds without a touch before the tablet goes back to the main page and hides the sidebar. 0 turns this off.",
+          "home_view": "The view Panel opens on, returns to when idle, and pins as Home in the bottom menu. Views listed before it sit to its left: swipe right from the main page to reach them. Swiping right on the very first view still shows the sidebar. Missing? Open the Panel dashboard on any device once, then reopen this page.",
           "default_for": "Tick any combination. Matching devices open Panel instead of your normal default dashboard whenever Home Assistant starts or is reloaded on them. You can still leave Panel through the sidebar.",
           "default_devices": "Ticked devices open Panel by default, in addition to the groups ticked above."
         },

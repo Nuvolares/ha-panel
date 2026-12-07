@@ -7,7 +7,7 @@ Panel adds a dashboard (`/wall-panel` by default) that shows **the same cards as
 - **No sidebar or top bar.** The cards fill the whole screen.
 - **Swipe between views like a carousel.** The views sit side by side like frames on a film strip, each with its own background, and they move together with your finger. Let go after about a quarter of the screen, or flick, and the next view locks in; otherwise it springs back. Swipe left for the next view and right for the previous one.
 - **The sidebar shows only when you ask for it.** On the first view, swipe right once more and the sidebar appears. Swipe left to hide it again.
-- **It goes back to the first view when idle.** After a set number of seconds without a touch (60 by default), the tablet returns to the first view and hides the sidebar.
+- **Pick a main page.** Panel opens on it and goes back to it when idle (after 60 s without a touch by default, hiding the sidebar too). Views listed before it in the dashboard sit to its left, so you can keep a page one swipe to the right of the main page without it being the start page.
 - **Optional page tab.** A small tab hangs from the top edge, centred, showing the current view's icon and name. Choose which views get it and style it with CSS.
 - **Optional floating bottom menu.** One icon per view, floating at the bottom of the screen, with the current view highlighted. Home is pinned on the left, and the rest swipe sideways if they don't fit. It can fade out while you scroll down.
 - **It can be the default dashboard on the devices you choose.** Pick phones, tablets or computers, and/or individual devices, from Home Assistant. Nothing needs setting on the devices themselves.
@@ -33,7 +33,7 @@ Then go to **Settings → Devices & services → Add integration → Panel**. Af
 | Show the cards of | Overview | The dashboard Panel mirrors |
 | Return to the first view after | 60 s | `0` turns it off |
 
-Later, under **Configure**, you can change the source dashboard and the timeout, choose which devices open Panel by default, and set up the page tab (see below).
+Later, under **Configure**, you can change the source dashboard and the timeout, pick the **Main page** (any view, not only the first), choose which devices open Panel by default, and set up the page tab (see below).
 
 ## Make it the tablet's default
 
@@ -71,7 +71,7 @@ Turn it on under **Settings → Devices & services → Panel → Configure → B
 - **What it shows:** one icon per view you can swipe to (no subviews, no views hidden from the current user), with the current one highlighted. A view without an icon shows its first letter. Tapping an icon goes to that view.
 - **Where it sits:** floating above the bottom edge of the *screen*, centred over the dashboard, so it stays put while the page scrolls. On pages that scroll anyway, the cards get extra room at the bottom so the last card can scroll clear of it. Pages that fit on the screen are left alone, so the menu never makes a page scrollable.
 - **Button size:** 40–88 px (default 60). The icons scale with it.
-- **Many views:** the first view (Home) keeps a fixed spot on the left. If the rest don't fit within the **Maximum width** (90% of the dashboard by default), you can swipe through them. A gently pulsing arrow takes the place of the last visible icon on any side with more, and tapping it pages along. If you swipe through the menu and don't pick anything, it glides back after 2.5 seconds so the current view is visible again.
+- **Many views:** the main page (Home) keeps a fixed spot on the left. If the rest don't fit within the **Maximum width** (90% of the dashboard by default), you can swipe through them. A gently pulsing arrow takes the place of the last visible icon on any side with more, and tapping it pages along. If you swipe through the menu and don't pick anything, it glides back after 2.5 seconds so the current view is visible again.
 - **While scrolling down:** *Stay as it is* (default) or *Fade out*. A faded menu comes back when you scroll up or tap it; that first tap only brings it back.
 - **Putting it away:** after **Put the menu away after** seconds without anyone touching the menu (default 180; 0 = never), it slides down out of sight. A small pill-shaped grab handle stays at the bottom, like the handle on iOS and Android sheets. Swipe up on the handle, or tap it, to bring the menu back. You can also swipe down on the menu to put it away straight away. On phones, the handle sits a little above the very bottom edge, which the phone keeps for its own home gesture.
 - **Menu style (CSS):** leave empty to use the page tab's style, or enter your own CSS, e.g. `background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);`. With the tab's style, the menu also uses the same corner radius as the tab's bottom corners, so the two match.

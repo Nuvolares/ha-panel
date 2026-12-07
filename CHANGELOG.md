@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — 2026-12-07
+
+- New **Main page** option (under Configure, right below the idle timeout). Pick any view as the page Panel opens on. Panel also returns to it when idle and pins it as Home in the bottom menu. Views that come before it in the dashboard stay to its left: swipe right from the main page to reach them, and swipe left to come back. Swiping right on the very first view still shows the sidebar. Leaving it on **First view** keeps the old behaviour.
+- **Return to the first view after** is now **Return to the main page after**.
+
 ## 0.6.1 — 2026-12-02
 
 - Bottom menu: **Put the menu away after** is now in seconds (0–3600, default 180). A value saved in minutes by 0.6.0 is converted.

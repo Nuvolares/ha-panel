@@ -32,6 +32,7 @@ from .const import (
     CONF_DEFAULT_DEVICES,
     CONF_DEFAULT_FOR,
     CONF_IDLE_TIMEOUT,
+    CONF_HOME_VIEW,
     CONF_SOURCE,
     CONF_TAB_ENABLED,
     CONF_TAB_HIDDEN,
@@ -113,6 +114,27 @@ async def _view_entries(hass: HomeAssistant, source: str) -> list[dict[str, Any]
         ]
     devices = device_list(hass)
     return list(devices.views) if devices else []
+
+
+# Select value for "no main page picked" (a select can't hold an empty string).
+HOME_FIRST = "__first__"
+
+
+def _home_value(value: Any) -> str:
+    return "" if not value or value == HOME_FIRST else str(value)
+
+
+def _view_options(
+    views: list[dict[str, Any]], view_keys: list[str], skip_subviews: bool = False
+) -> list[SelectOptionDict]:
+    options = []
+    for index, view in enumerate(views):
+        if skip_subviews and view.get("subview"):
+            continue
+        name = view.get("title") or view.get("path") or f"View {index + 1}"
+        extra = " (subview)" if view.get("subview") else ""
+        options.append(SelectOptionDict(value=view_keys[index], label=f"{index + 1}. {name}{extra}"))
+    return options
 
 
 class PanelConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -198,6 +220,10 @@ class PanelOptionsFlow(OptionsFlow):
                     data={
                         CONF_SOURCE: user_input[CONF_SOURCE],
                         CONF_IDLE_TIMEOUT: int(user_input[CONF_IDLE_TIMEOUT]),
+                        # Without a view list the field isn't shown: keep what was there.
+                        CONF_HOME_VIEW: _home_value(
+                            user_input.get(CONF_HOME_VIEW, current.get(CONF_HOME_VIEW))
+                        ),
                         CONF_DEFAULT_FOR: default_groups(user_input.get(CONF_DEFAULT_FOR)),
                         # Without known devices the field isn't shown: keep what was there.
                         CONF_DEFAULT_DEVICES: list(user_input.get(CONF_DEFAULT_DEVICES, selected)),
@@ -216,6 +242,16 @@ class PanelOptionsFlow(OptionsFlow):
                 )
 
         fields = _settings_schema(self.hass, url_path)
+        if views:
+            # The view Panel opens on and returns to; views before it sit to its left.
+            current[CONF_HOME_VIEW] = current.get(CONF_HOME_VIEW) or HOME_FIRST
+            fields[vol.Required(CONF_HOME_VIEW, default=HOME_FIRST)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[SelectOptionDict(value=HOME_FIRST, label="First view")]
+                    + _view_options(views, view_keys, skip_subviews=True),
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
         # Tick any combination of groups; ticked devices below are added on top.
         fields[vol.Optional(CONF_DEFAULT_FOR, default=[])] = SelectSelector(
             SelectSelectorConfig(
@@ -328,11 +364,7 @@ class PanelOptionsFlow(OptionsFlow):
             ): BooleanSelector(),
         }
         if views:
-            options = []
-            for index, view in enumerate(views):
-                name = view.get("title") or view.get("path") or f"View {index + 1}"
-                extra = " (subview)" if view.get("subview") else ""
-                options.append(SelectOptionDict(value=view_keys[index], label=f"{index + 1}. {name}{extra}"))
+            options = _view_options(views, view_keys)
             fields[
                 vol.Optional(
                     "tab_views", default=[], description=suggest([k for k in view_keys if k not in hidden])

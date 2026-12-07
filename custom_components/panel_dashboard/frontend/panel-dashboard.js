@@ -21,6 +21,8 @@
   let cfg = null;
   let sidebarShown = false;
   let wasOnDashboard = false;
+  // Arrived at the dashboard without a view in the URL: open the main page once views load.
+  let wantHome = false;
   let lastActivity = Date.now();
   let gesture = null;
   let lastTouchAt = 0;
@@ -56,7 +58,7 @@
       `dashboard: /${cfg?.url_path ?? "?"}  showing: ${cfg?.source_title || cfg?.source || "?"}`,
       `HA default dashboard: /${hass()?.systemData?.default_panel || "lovelace"}`,
       `here: ${onDashboard()}  active: ${active()}  hui-root: ${!!huiRoot()}  edit: ${editMode()}`,
-      `views: ${info.list.length} of ${info.total}  current: ${currentPosition(info.list) + 1}`,
+      `views: ${info.list.length} of ${info.total}  current: ${currentPosition(info.list) + 1}  main page: ${cfg ? homePosition(info.list) + 1 : "?"} (${cfg?.home_view || "first"})`,
       `  swipe order: ${info.list.map((v) => v.path).join(", ") || "-"}`,
       `  skipped: ${info.skipped.join(", ") || "none"}`,
       `sidebar shown: ${sidebarShown}  idle in: ${idleLeft}s`,
@@ -237,6 +239,21 @@
     return list.findIndex((v) => v.index === index);
   }
 
+  /**
+   * Position in views() of the main page: the view picked in the options, else the
+   * first one. Views before it sit to its left (swipe right to reach them).
+   */
+  function homePosition(list) {
+    const key = cfg?.home_view;
+    if (!key) return 0;
+    const all = allViews();
+    const pos = list.findIndex((v) => viewKey(all, v.index) === key);
+    return pos === -1 ? 0 : pos;
+  }
+
+  /** The URL names no view (e.g. /wall-panel), so Home Assistant shows view 0. */
+  const noViewInUrl = () => !location.pathname.split("/")[2];
+
   const viewUrl = (target) => `/${cfg.url_path}/${target.path}${location.search}`;
 
   function navigateTo(url) {
@@ -391,7 +408,7 @@
 
   // ---- Bottom menu -----------------------------------------------------------
   // A floating bar at the bottom of the screen (not the page) with one icon per
-  // view. The first view (Home) is pinned on the left; the rest scroll sideways
+  // view. The main page (Home) is pinned on the left; the rest scroll sideways
   // when they don't fit. After a few minutes unused it slides away, leaving a
   // small grab handle: swipe up on it (or tap it) to bring the menu back.
   const DOCK_PAD = 6;
@@ -592,7 +609,10 @@
     scroller.className = "scroller";
     const buttons = new Map();
     const all = allViews();
-    list.forEach((item, i) => {
+    // Home first, then the others in dashboard order.
+    const home = homePosition(list);
+    const ordered = [list[home], ...list.filter((_, i) => i !== home)];
+    ordered.forEach((item, i) => {
       const b = dockButton(all[item.index] || {}, item.index, views);
       buttons.set(item.index, b);
       if (i === 0) {
@@ -763,6 +783,7 @@
     const size = dockSize();
     const all = allViews();
     const sig = JSON.stringify([
+      homePosition(list),
       list.map((v) => [v.index, all[v.index]?.icon, all[v.index]?.title]),
       conf.style,
       size,
@@ -1018,7 +1039,7 @@
     let target = null;
     if (dir > 0 && pos >= 0 && pos < list.length - 1) target = list[pos + 1];
     if (dir < 0 && pos > 0) target = list[pos - 1];
-    if (dir < 0 && pos === -1 && list.length) target = list[0]; // from a subview
+    if (dir < 0 && pos === -1 && list.length) target = list[homePosition(list)]; // from a subview
     return target ? { kind: "film", target } : { kind: "edge" };
   }
 
@@ -1314,8 +1335,10 @@
     if (here && !wasOnDashboard) {
       sidebarShown = false; // arriving fresh: start hidden
       lastActivity = Date.now();
+      wantHome = noViewInUrl();
     }
     wasOnDashboard = here;
+    if (wantHome) openHome();
     applyStyles();
     updateTab();
     reportViews();
@@ -1327,7 +1350,22 @@
     lastActivity = Date.now();
     if (sidebarShown) hideSidebar();
     const list = views();
-    if (list.length && currentPosition(list) !== 0) goToView(list[0], -1);
+    const home = homePosition(list);
+    const pos = currentPosition(list);
+    if (list.length && pos !== home) goToView(list[home], pos >= 0 && pos < home ? 1 : -1);
+  }
+
+  /** Opened without a view in the URL: switch to the main page (once the views are known). */
+  function openHome() {
+    if (!onDashboard() || !noViewInUrl()) {
+      wantHome = false; // left, or a view was picked meanwhile
+      return;
+    }
+    const list = views();
+    if (!list.length) return; // dashboard not loaded yet; try again next tick
+    wantHome = false;
+    const home = homePosition(list);
+    if (home !== 0) navigateTo(viewUrl(list[home]));
   }
 
   // ---- This device ---------------------------------------------------------
