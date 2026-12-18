@@ -77,11 +77,15 @@ def find_dashboard_item(coll: Any, url_path: str) -> dict[str, Any] | None:
 class MirrorDashboard:
     """Stands in for the Panel dashboard's config and reads the source's."""
 
-    def __init__(self, hass: HomeAssistant, original: Any, source: str | None) -> None:
+    def __init__(
+        self, hass: HomeAssistant, original: Any, source: str | None, hidden: list[str] | None = None
+    ) -> None:
         """Wrap the Panel dashboard's own config object."""
         self._hass = hass
         self._original = original
         self.source = source
+        # Keys (see view_key) of the source's views this Panel leaves out.
+        self.hidden: list[str] = list(hidden or [])
 
     @property
     def original(self) -> Any:
@@ -120,15 +124,40 @@ class MirrorDashboard:
         target = self._target()
         if target is self._original:
             raise HomeAssistantError("Panel's source dashboard is not available")
+        if self.hidden:
+            # Saving the shortened list would delete the left-out views from the source.
+            raise HomeAssistantError(
+                "This Panel shows only some views of its source dashboard: edit the source dashboard instead"
+            )
         await target.async_save(config)
+
+    def _filtered(self, config: Any) -> Any:
+        if not self.hidden or not isinstance(config, dict) or not isinstance(config.get("views"), list):
+            return config
+        views = [v for v in config["views"] if isinstance(v, dict)]
+        hidden = set(self.hidden)
+        kept = [v for i, v in enumerate(views) if view_key(views, i) not in hidden]
+        return {**config, "views": kept or views[:1]}
+
+    async def async_load(self, *args: Any, **kwargs: Any) -> Any:
+        """The source's config, without the views this Panel leaves out."""
+        return self._filtered(await self._target().async_load(*args, **kwargs))
+
+    async def async_json(self, *args: Any, **kwargs: Any) -> Any:
+        target = self._target()
+        if not self.hidden:
+            return await target.async_json(*args, **kwargs)
+        return self._filtered(await target.async_load(*args, **kwargs))
 
     def __getattr__(self, name: str) -> Any:
         """Everything else (async_json, async_load, mode, ...) comes from the source."""
         return getattr(self._target(), name)
 
 
-def install_mirror(hass: HomeAssistant, url_path: str, source: str | None) -> bool:
-    """Put the proxy in place. Returns True if it was (re)installed just now."""
+def install_mirror(
+    hass: HomeAssistant, url_path: str, source: str | None, hidden: list[str] | None = None
+) -> bool:
+    """Put the proxy in place. Returns True if it was (re)installed or changed just now."""
     registry = lovelace_dashboards(hass)
     if registry is None:
         return False
@@ -136,9 +165,11 @@ def install_mirror(hass: HomeAssistant, url_path: str, source: str | None) -> bo
     if current is None:
         return False
     if isinstance(current, MirrorDashboard):
+        changed = current.source != source or current.hidden != list(hidden or [])
         current.source = source
-        return False
-    registry[url_path] = MirrorDashboard(hass, current, source)
+        current.hidden = list(hidden or [])
+        return changed
+    registry[url_path] = MirrorDashboard(hass, current, source, hidden)
     _LOGGER.debug("Panel dashboard /%s now mirrors %s", url_path, source)
     return True
 
@@ -194,3 +225,12 @@ def view_key(views: list[dict[str, Any]], index: int) -> str:
     if path and sum(1 for v in views if _path(v) == path) == 1:
         return path
     return f"#{index}"
+
+
+def key_map(views: list[dict[str, Any]], hidden: list[str]) -> dict[str, str]:
+    """Source view key -> the key the same view has in a Panel that leaves some out
+    (a view without its own path is known by its position, which shifts)."""
+    hide = set(hidden)
+    kept = [i for i in range(len(views)) if view_key(views, i) not in hide] or [0]
+    shown = [views[i] for i in kept]
+    return {view_key(views, i): view_key(shown, j) for j, i in enumerate(kept)}

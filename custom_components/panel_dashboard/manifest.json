@@ -1,6 +1,7 @@
 {
   "domain": "panel_dashboard",
   "name": "Panel",
+  "after_dependencies": ["conversation", "intent"],
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["frontend", "http", "lovelace", "websocket_api"],
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/Nuvolares/ha-panel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.7.0"
+  "version": "0.12.15"
 }

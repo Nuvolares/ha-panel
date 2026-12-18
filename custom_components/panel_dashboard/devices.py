@@ -32,38 +32,84 @@ class DeviceList:
         # The views a Panel tablet last showed: [{key, title, icon, subview}].
         # Fallback for the options page when the source config can't be read.
         self.views: list[dict[str, Any]] = []
+        # The same per Panel (url path -> views); self.views is the last report from any Panel.
+        self.panel_views: dict[str, list[dict[str, Any]]] = {}
+        # Voice satellite entity id -> the Panel device (page in its app) it was linked to.
+        self.links: dict[str, str] = {}
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.devices = dict(data.get("devices", {}))
         self.views = list(data.get("views", []))
+        self.panel_views = dict(data.get("panel_views", {}))
+        self.links = dict(data.get("links", {}))
+        # Devices outside the places Panel runs (Show Panel on) are kept, but left
+        # out of the lists (see supported()), so ticking them again brings them back.
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"devices": self.devices, "views": self.views}, 5)
+        self._store.async_delay_save(
+            lambda: {
+                "devices": self.devices,
+                "views": self.views,
+                "panel_views": self.panel_views,
+                "links": self.links,
+            },
+            5,
+        )
 
-    def set_views(self, views: list[dict[str, Any]]) -> None:
-        if views != self.views:
-            self.views = views
+    def set_views(self, views: list[dict[str, Any]], url_path: str | None = None) -> None:
+        changed = views != self.views
+        self.views = views
+        if url_path and self.panel_views.get(url_path) != views:
+            self.panel_views[url_path] = views
+            changed = True
+        if changed:
             self._save()
 
-    def seen(self, device_id: str, name: str, kind: str, user: str | None) -> None:
-        """Record a visit; saves only when something changed (or once an hour)."""
+    def views_for(self, url_path: str | None) -> list[dict[str, Any]]:
+        """The views a Panel last reported (any Panel's when it never reported)."""
+        return list(self.panel_views.get(url_path or "") or self.views)
+
+    def seen(
+        self, device_id: str, name: str, kind: str, user: str | None, app: str, apps: list[str]
+    ) -> None:
+        """Record a visit from a place Panel runs (`apps`, see CONF_SHOW_ON); saves only
+        when something changed (or once an hour)."""
+        if app not in apps and device_id not in self.links.values():
+            return
         now = dt_util.utcnow()
         old = self.devices.get(device_id)
-        new = {"name": name[:80], "kind": kind, "user": user, "last_seen": now.isoformat()}
+        new = {"name": name[:80], "kind": kind, "user": user, "app": app, "last_seen": now.isoformat()}
         if old:
-            same = all(old.get(k) == new[k] for k in ("name", "kind", "user"))
+            same = all(old.get(k) == new[k] for k in ("name", "kind", "user", "app"))
             last = dt_util.parse_datetime(old.get("last_seen") or "")
             if same and last and now - last < SEEN_RESAVE:
                 return
         self.devices[device_id] = new
         self._save()
 
+    def link(self, device_id: str, satellite: str) -> bool:
+        """This device is the page inside the app of this satellite. True if that's new."""
+        if self.links.get(satellite) == device_id:
+            return False
+        self.links[satellite] = device_id
+        self._save()
+        return True
+
     def sorted(self) -> list[tuple[str, dict[str, Any]]]:
         """Most recently seen first."""
         return sorted(
             self.devices.items(), key=lambda item: item[1].get("last_seen") or "", reverse=True
         )
+
+
+def supported(device_id: str, info: dict[str, Any], linked: set[str], apps: list[str]) -> bool:
+    """Is this device in one of the places Panel runs (`apps`: "ha_app", "vaca",
+    "browser")? Entries from before 0.11 have no "app"."""
+    if device_id in linked:
+        return True
+    app = info.get("app") or ("ha_app" if "Home Assistant app" in str(info.get("name") or "") else "browser")
+    return app in apps
 
 
 def device_list(hass: HomeAssistant) -> DeviceList | None:

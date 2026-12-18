@@ -1,0 +1,56 @@
+message:
+  fields:
+    message:
+      required: true
+      example: "The laundry is done"
+      selector:
+        text:
+          multiline: true
+    title:
+      example: "Laundry"
+      selector:
+        text:
+    icon:
+      example: "mdi:washing-machine"
+      selector:
+        icon:
+    seconds:
+      default: 15
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+          mode: box
+    sound:
+      default: false
+      selector:
+        boolean:
+    devices:
+      example: "Kitchen Tablet"
+      selector:
+        text:
+          multiple: true
+    satellites:
+      selector:
+        entity:
+          domain: assist_satellite
+          multiple: true
+show_view:
+  fields:
+    view:
+      required: true
+      example: "calendar"
+      selector:
+        text:
+    devices:
+      example: "Kitchen Tablet"
+      selector:
+        text:
+          multiple: true
+    satellites:
+      selector:
+        entity:
+          domain: assist_satellite
+          multiple: true
+link_tablets:

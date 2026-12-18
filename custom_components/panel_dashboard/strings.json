@@ -29,21 +29,33 @@
   "options": {
     "step": {
       "init": {
-        "title": "Panel options",
-        "description": "Panel knows {device_count} device(s): every browser or Home Assistant app that has opened Home Assistant since Panel was installed. A device missing from the list? Open Home Assistant on it once, then come back here.",
+        "title": "Panel",
+        "description": "General applies to every device. Dedicated Panels: {panels}. Panel knows {device_count} device(s) in the Home Assistant app or VACA. VACA tablets: {vaca}.",
+        "menu_options": {
+          "general": "General (default for every device)",
+          "panel_add": "Add a Panel",
+          "panel_remove": "Remove a Panel",
+          "tablet_pick": "Settings for one device"
+        }
+      },
+      "general": {
+        "title": "General: {panel}",
+        "description": "The default Panel. Every device in the places ticked under Show Panel on shows it, unless it is on a dedicated Panel or has its own settings (Settings for one device). Voice and the tablet extras are set per VACA tablet under Settings for one device.",
         "data": {
+          "show_on": "Show Panel on",
+          "title": "Title",
           "source_dashboard": "Show the cards of",
           "idle_timeout": "Return to the main page after",
           "home_view": "Main page",
-          "default_for": "Make Panel the default dashboard on all",
-          "default_devices": "Also make Panel the default on these devices"
+          "shown_views": "Views to show"
         },
         "data_description": {
+          "show_on": "Where Panel runs, for every Panel: no top bar or sidebar, swiping, page tab, bottom menu, and it opens when Home Assistant starts. Anywhere else, a Panel dashboard just shows its cards without Home Assistant's top bar. Add ?nopanel to the address to get the top bar back, e.g. to edit.",
+          "title": "The Panel's name, also in the sidebar and the dashboard list.",
           "source_dashboard": "Panel mirrors this dashboard.",
           "idle_timeout": "Seconds without a touch before the tablet goes back to the main page and hides the sidebar. 0 turns this off.",
           "home_view": "The view Panel opens on, returns to when idle, and pins as Home in the bottom menu. Views listed before it sit to its left: swipe right from the main page to reach them. Swiping right on the very first view still shows the sidebar. Missing? Open the Panel dashboard on any device once, then reopen this page.",
-          "default_for": "Tick any combination. Matching devices open Panel instead of your normal default dashboard whenever Home Assistant starts or is reloaded on them. You can still leave Panel through the sidebar.",
-          "default_devices": "Ticked devices open Panel by default, in addition to the groups ticked above."
+          "shown_views": "Tick the views of the source dashboard this Panel shows, e.g. only one for a kids' tablet. Nothing ticked shows all views. Views added to the source later stay hidden here until you tick them. While views are left out, edit the source dashboard itself rather than this Panel."
         },
         "sections": {
           "page_tab": {
@@ -57,7 +69,7 @@
               "tab_style": "Tab style (CSS)"
             },
             "data_description": {
-              "tab_enabled": "Turns the page tab on or off for the whole Panel dashboard.",
+              "tab_enabled": "Turns the page tab on or off on this Panel.",
               "tab_views": "Untick views that don't need it, such as Home. Views you add later get the tab automatically.",
               "tab_show_icon": "On: icon and title. Off: just the title.",
               "tab_width": "Share of the dashboard width the tab uses. 33% is a third.",
@@ -76,19 +88,292 @@
               "dock_style": "Menu style (CSS)"
             },
             "data_description": {
-              "dock_enabled": "Turns the bottom menu on or off for the whole Panel dashboard.",
+              "dock_enabled": "Turns the bottom menu on or off on this Panel.",
               "dock_on_scroll": "Stay keeps the menu visible at all times. Fade out hides it while you scroll down a long page; it comes back when you scroll up or tap it.",
               "dock_width": "The widest the menu gets, as a share of the dashboard width. With more views than fit, the menu can be swiped sideways.",
               "dock_size": "Size of each button; the icons scale with it. 44 px or more is comfortable to tap on a phone.",
               "dock_hide_after_seconds": "Seconds without anyone touching the menu before it slides down out of sight, leaving a small handle at the bottom. Swipe up on the handle, or tap it, to bring the menu back. You can also swipe down on the menu to put it away. 0 keeps it visible.",
               "dock_style": "CSS declarations for the menu. Leave empty to use the page tab's style. Example: background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);"
             }
+          },
+          "doorbell": {
+            "name": "Doorbell popup",
+            "description": "When the doorbell rings, Panel plays the same ding-dong as the Family Calendar and opens a popup in the middle of the screen with the camera. It shows the last picture until the live feed plays, and closes by itself or with a tap outside it or on the X. Browsers only allow sound after someone has touched the screen once since it loaded. To try it, open /wall-panel?panel_bell_test.",
+            "data": {
+              "bell_enabled": "Show the doorbell popup",
+              "bell_entity": "Doorbell",
+              "bell_state": "Rings when its state is",
+              "bell_camera": "Camera",
+              "bell_still": "Picture while the live feed loads",
+              "bell_hold": "Keep the popup open for",
+              "bell_sound": "Ding-dong sound",
+              "bell_views": "Show it on these views"
+            },
+            "data_description": {
+              "bell_entity": "The doorbell's ring sensor (e.g. a binary sensor that turns on while it rings) or its event entity, which rings on every new event.",
+              "bell_state": "Only for sensors, not event entities. Usually on.",
+              "bell_camera": "Shown live in the popup. Leave empty for a popup without a picture.",
+              "bell_still": "Leave empty for automatic: the last picture of the camera's device (e.g. its snapshot or last event image), otherwise the camera's current still.",
+              "bell_hold": "Seconds after a ring. It stays open longer while the doorbell is still ringing.",
+              "bell_sound": "Plays only together with the popup, so views without the popup stay quiet.",
+              "bell_views": "Untick views with their own doorbell feature, like the calendar page: there it neither pops up nor chimes, and an open popup closes when you swipe to one. Views you add later get the popup automatically."
+            }
+          }
+        }
+      },
+      "panel_pick": {
+        "title": "Edit a Panel",
+        "data": {
+          "panel": "Panel"
+        }
+      },
+      "panel": {
+        "title": "Panel {panel}",
+        "description": "A dedicated Panel, e.g. for the kids' tablets or a TV. Pick below which devices use it; every other device stays on General. A device can only be on one Panel, so devices already on another Panel aren't listed.",
+        "data": {
+          "title": "Title",
+          "source_dashboard": "Show the cards of",
+          "idle_timeout": "Return to the main page after",
+          "home_view": "Main page",
+          "devices": "Use it on these devices",
+          "shown_views": "Views to show"
+        },
+        "data_description": {
+          "title": "The Panel's name, also in the sidebar and the dashboard list.",
+          "source_dashboard": "Panel mirrors this dashboard.",
+          "idle_timeout": "Seconds without a touch before the tablet goes back to the main page and hides the sidebar. 0 turns this off.",
+          "home_view": "The view Panel opens on, returns to when idle, and pins as Home in the bottom menu. Views listed before it sit to its left: swipe right from the main page to reach them. Swiping right on the very first view still shows the sidebar. Missing? Open the Panel dashboard on any device once, then reopen this page.",
+          "devices": "Devices in the Home Assistant app or VACA that use this Panel instead of General.",
+          "shown_views": "Tick the views of the source dashboard this Panel shows, e.g. only one for a kids' tablet. Nothing ticked shows all views. Views added to the source later stay hidden here until you tick them. While views are left out, edit the source dashboard itself rather than this Panel."
+        },
+        "sections": {
+          "page_tab": {
+            "name": "Page tab",
+            "description": "A small tab hanging from the top edge of the screen, centred, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it. If the \"Show it on these views\" list is missing, open the Panel dashboard on any device once, then reopen this page.",
+            "data": {
+              "tab_enabled": "Show the page tab",
+              "tab_views": "Show it on these views",
+              "tab_show_icon": "Show the view's icon",
+              "tab_width": "Tab width",
+              "tab_style": "Tab style (CSS)"
+            },
+            "data_description": {
+              "tab_enabled": "Turns the page tab on or off on this Panel.",
+              "tab_views": "Untick views that don't need it, such as Home. Views you add later get the tab automatically.",
+              "tab_show_icon": "On: icon and title. Off: just the title.",
+              "tab_width": "Share of the dashboard width the tab uses. 33% is a third.",
+              "tab_style": "CSS declarations for the tab, e.g. background: rgba(38, 40, 52, 0.55); color: #fff; border-radius: 0 0 20px 20px;"
+            }
+          },
+          "bottom_menu": {
+            "name": "Bottom menu",
+            "description": "A floating menu at the bottom of the screen with one icon per view. The current view is highlighted. The first view (Home) has a fixed spot on the left, and the rest can be swiped sideways when they don't all fit. On pages that scroll, the cards get extra room at the bottom so the last one can scroll clear of the menu; pages that fit on screen stay as they are.",
+            "data": {
+              "dock_enabled": "Show the bottom menu",
+              "dock_on_scroll": "While scrolling down",
+              "dock_width": "Maximum width",
+              "dock_size": "Button size",
+              "dock_hide_after_seconds": "Put the menu away after",
+              "dock_style": "Menu style (CSS)"
+            },
+            "data_description": {
+              "dock_enabled": "Turns the bottom menu on or off on this Panel.",
+              "dock_on_scroll": "Stay keeps the menu visible at all times. Fade out hides it while you scroll down a long page; it comes back when you scroll up or tap it.",
+              "dock_width": "The widest the menu gets, as a share of the dashboard width. With more views than fit, the menu can be swiped sideways.",
+              "dock_size": "Size of each button; the icons scale with it. 44 px or more is comfortable to tap on a phone.",
+              "dock_hide_after_seconds": "Seconds without anyone touching the menu before it slides down out of sight, leaving a small handle at the bottom. Swipe up on the handle, or tap it, to bring the menu back. You can also swipe down on the menu to put it away. 0 keeps it visible.",
+              "dock_style": "CSS declarations for the menu. Leave empty to use the page tab's style. Example: background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);"
+            }
+          },
+          "doorbell": {
+            "name": "Doorbell popup",
+            "description": "When the doorbell rings, Panel plays the same ding-dong as the Family Calendar and opens a popup in the middle of the screen with the camera. It shows the last picture until the live feed plays, and closes by itself or with a tap outside it or on the X. Browsers only allow sound after someone has touched the screen once since it loaded. To try it, open /wall-panel?panel_bell_test.",
+            "data": {
+              "bell_enabled": "Show the doorbell popup",
+              "bell_entity": "Doorbell",
+              "bell_state": "Rings when its state is",
+              "bell_camera": "Camera",
+              "bell_still": "Picture while the live feed loads",
+              "bell_hold": "Keep the popup open for",
+              "bell_sound": "Ding-dong sound",
+              "bell_views": "Show it on these views"
+            },
+            "data_description": {
+              "bell_entity": "The doorbell's ring sensor (e.g. a binary sensor that turns on while it rings) or its event entity, which rings on every new event.",
+              "bell_state": "Only for sensors, not event entities. Usually on.",
+              "bell_camera": "Shown live in the popup. Leave empty for a popup without a picture.",
+              "bell_still": "Leave empty for automatic: the last picture of the camera's device (e.g. its snapshot or last event image), otherwise the camera's current still.",
+              "bell_hold": "Seconds after a ring. It stays open longer while the doorbell is still ringing.",
+              "bell_sound": "Plays only together with the popup, so views without the popup stay quiet.",
+              "bell_views": "Untick views with their own doorbell feature, like the calendar page: there it neither pops up nor chimes, and an open popup closes when you swipe to one. Views you add later get the popup automatically."
+            }
+          }
+        }
+      },
+      "panel_add": {
+        "title": "Add a Panel",
+        "description": "A dedicated Panel with its own dashboard, e.g. for the kids' tablets or a TV. It starts with the General settings; then open Edit a Panel to pick its views and devices.",
+        "data": {
+          "title": "Title",
+          "url_path": "URL",
+          "source_dashboard": "Show the cards of"
+        },
+        "data_description": {
+          "url_path": "Must contain a hyphen, e.g. phone-panel.",
+          "source_dashboard": "Panel mirrors this dashboard."
+        }
+      },
+      "panel_remove": {
+        "title": "Remove a Panel",
+        "description": "Deletes the Panel and its dashboard (the cards it shows stay in the source dashboard). Devices that used it go back to the default for their type.",
+        "data": {
+          "panel": "Panel"
+        }
+      },
+      "tablet_pick": {
+        "title": "Settings for one device",
+        "description": "Devices that opened Home Assistant in the Home Assistant app or the VACA app. A device missing? Open Home Assistant on it once.",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "tablet": {
+        "title": "{device}",
+        "description": "Now uses Panel {panel}. Sections not switched to its own settings come from that Panel. Refresh the device after saving.",
+        "data": {
+          "link": "Linked Panel page",
+          "panel": "Panel",
+          "default": "Open Panel when Home Assistant starts",
+          "home_view": "Main page",
+          "idle_timeout": "Return to the main page after"
+        },
+        "data_description": {
+          "link": "Panel links the page in this tablet's VACA app by itself. Leave it on Automatic; Off gives the tablet no voice features; or pin it by hand. To redo the linking, run the action Panel: Link tablets.",
+          "panel": "General, or a dedicated Panel.",
+          "home_view": "This device's own main page, e.g. the calendar on the kitchen tablet. The list shows the views of the Panel it uses now: after changing the Panel above, save and come back to pick from its views.",
+          "idle_timeout": "Seconds. Leave empty to use the Panel's setting.",
+          "default": "Every device opens its Panel by default. Pick No to keep the normal default dashboard on this one."
+        },
+        "sections": {
+          "page_tab": {
+            "name": "Page tab",
+            "description": "A small tab hanging from the top edge of the screen, centred, showing the current view's icon and name. It takes no more room than Home Assistant's top bar, and the cards move down to make space for it. If the \"Show it on these views\" list is missing, open the Panel dashboard on any device once, then reopen this page.",
+            "data": {
+              "own": "Use its own settings here",
+              "tab_enabled": "Show the page tab",
+              "tab_views": "Show it on these views",
+              "tab_show_icon": "Show the view's icon",
+              "tab_width": "Tab width",
+              "tab_style": "Tab style (CSS)"
+            },
+            "data_description": {
+              "tab_enabled": "Turns the page tab on or off on this Panel.",
+              "tab_views": "Untick views that don't need it, such as Home. Views you add later get the tab automatically.",
+              "tab_show_icon": "On: icon and title. Off: just the title.",
+              "tab_width": "Share of the dashboard width the tab uses. 33% is a third.",
+              "tab_style": "CSS declarations for the tab, e.g. background: rgba(38, 40, 52, 0.55); color: #fff; border-radius: 0 0 20px 20px;",
+              "own": "Off: this device uses its Panel's settings for this part (shown below). On: the settings below apply to this device only."
+            }
+          },
+          "bottom_menu": {
+            "name": "Bottom menu",
+            "description": "A floating menu at the bottom of the screen with one icon per view. The current view is highlighted. The first view (Home) has a fixed spot on the left, and the rest can be swiped sideways when they don't all fit. On pages that scroll, the cards get extra room at the bottom so the last one can scroll clear of the menu; pages that fit on screen stay as they are.",
+            "data": {
+              "own": "Use its own settings here",
+              "dock_enabled": "Show the bottom menu",
+              "dock_on_scroll": "While scrolling down",
+              "dock_width": "Maximum width",
+              "dock_size": "Button size",
+              "dock_hide_after_seconds": "Put the menu away after",
+              "dock_style": "Menu style (CSS)"
+            },
+            "data_description": {
+              "dock_enabled": "Turns the bottom menu on or off on this Panel.",
+              "dock_on_scroll": "Stay keeps the menu visible at all times. Fade out hides it while you scroll down a long page; it comes back when you scroll up or tap it.",
+              "dock_width": "The widest the menu gets, as a share of the dashboard width. With more views than fit, the menu can be swiped sideways.",
+              "dock_size": "Size of each button; the icons scale with it. 44 px or more is comfortable to tap on a phone.",
+              "dock_hide_after_seconds": "Seconds without anyone touching the menu before it slides down out of sight, leaving a small handle at the bottom. Swipe up on the handle, or tap it, to bring the menu back. You can also swipe down on the menu to put it away. 0 keeps it visible.",
+              "dock_style": "CSS declarations for the menu. Leave empty to use the page tab's style. Example: background: rgba(38, 40, 52, 0.55); backdrop-filter: blur(12px);",
+              "own": "Off: this device uses its Panel's settings for this part (shown below). On: the settings below apply to this device only."
+            }
+          },
+          "doorbell": {
+            "name": "Doorbell popup",
+            "description": "When the doorbell rings, Panel plays the same ding-dong as the Family Calendar and opens a popup in the middle of the screen with the camera. It shows the last picture until the live feed plays, and closes by itself or with a tap outside it or on the X. Browsers only allow sound after someone has touched the screen once since it loaded. To try it, open /wall-panel?panel_bell_test.",
+            "data": {
+              "own": "Use its own settings here",
+              "bell_enabled": "Show the doorbell popup",
+              "bell_entity": "Doorbell",
+              "bell_state": "Rings when its state is",
+              "bell_camera": "Camera",
+              "bell_still": "Picture while the live feed loads",
+              "bell_hold": "Keep the popup open for",
+              "bell_sound": "Ding-dong sound",
+              "bell_views": "Show it on these views"
+            },
+            "data_description": {
+              "bell_entity": "The doorbell's ring sensor (e.g. a binary sensor that turns on while it rings) or its event entity, which rings on every new event.",
+              "bell_state": "Only for sensors, not event entities. Usually on.",
+              "bell_camera": "Shown live in the popup. Leave empty for a popup without a picture.",
+              "bell_still": "Leave empty for automatic: the last picture of the camera's device (e.g. its snapshot or last event image), otherwise the camera's current still.",
+              "bell_hold": "Seconds after a ring. It stays open longer while the doorbell is still ringing.",
+              "bell_sound": "Plays only together with the popup, so views without the popup stay quiet.",
+              "bell_views": "Untick views with their own doorbell feature, like the calendar page: there it neither pops up nor chimes, and an open popup closes when you swipe to one. Views you add later get the popup automatically.",
+              "own": "Off: this device uses its Panel's settings for this part (shown below). On: the settings below apply to this device only."
+            }
+          },
+          "voice_assistant": {
+            "name": "Voice assistant",
+            "description": "Only for VACA tablets, and it goes with the tablet to whichever Panel it shows. Small status icons show while the satellite is muted, on do not disturb or sounding an alarm (tap one to turn it off). When you speak to it, a card at the bottom shows that it is listening, what it heard, and the reply, then fades out. To try the card, add ?panel_voice_test to the address on the tablet.",
+            "data": {
+              "voice_enabled": "Show the voice assistant",
+              "voice_icons": "Status icons",
+              "voice_icons_corner": "Icons in the",
+              "voice_text": "Show what was said and the reply",
+              "voice_hold": "Keep the card after the reply for"
+            },
+            "data_description": {
+              "voice_enabled": "Turns the voice features on or off on this tablet.",
+              "voice_icons": "Muted, do not disturb and alarm. They only show while on.",
+              "voice_text": "Off: the card only shows listening, thinking and answering.",
+              "voice_hold": "Seconds after the satellite goes quiet. Tap the card to close it sooner."
+            }
+          },
+          "tablet_extras": {
+            "name": "Tablet extras",
+            "description": "More features for this VACA tablet (Voice assistant must be on). They use its other sensors.",
+            "data": {
+              "voice_timers": "Voice timers",
+              "voice_navigation": "Voice navigation",
+              "media_bar": "Now playing bar",
+              "away_minutes": "When nobody is around for",
+              "away_action": "Then",
+              "wake_on_approach": "Wake up when someone comes close",
+              "two_finger_talk": "Two-finger swipes talk to the assistant",
+              "dark_below_lux": "Dark theme below"
+            },
+            "data_description": {
+              "voice_timers": "Timers you set by voice (\"set a timer for 10 minutes\") show as a countdown next to the status icons. Tap one to cancel it. When it ends, a card with a chime shows until you tap it.",
+              "voice_navigation": "Say \"show me the calendar\", \"go to the cameras\" or \"go home\": the tablet that heard you switches to that view. Panel learns the names from your views' titles.",
+              "media_bar": "While the tablet plays music or an announcement: a small bar with the title, play/pause and volume.",
+              "away_minutes": "Minutes without movement in front of the camera, a touch or talking. 0 turns this off.",
+              "away_action": "Clock: a dark screen with a large clock, gone with a touch or when someone moves. Main page: go back to the main page.",
+              "wake_on_approach": "Uses the tablet's proximity sensor, if it has one.",
+              "two_finger_talk": "Swipe down with two fingers to start listening, swipe up with two fingers to make it stop talking.",
+              "dark_below_lux": "Switches this tablet to the dark theme when the room gets darker than this, and back when it's light again. Try 15 lx. 0 turns this off."
+            }
           }
         }
       }
     },
     "error": {
-      "source_is_self": "Panel can't mirror itself."
+      "source_is_self": "A Panel can't mirror itself or another Panel.",
+      "invalid_url_path": "Use lowercase letters, numbers and at least one hyphen (e.g. phone-panel).",
+      "url_path_taken": "A dashboard or page already uses that URL."
+    },
+    "abort": {
+      "no_panels": "There is no other Panel yet. Add one first; the default Panel is edited under General.",
+      "no_devices": "No device has opened Home Assistant in the Home Assistant or VACA app yet."
     }
   },
   "selector": {
@@ -103,6 +388,84 @@
       "options": {
         "stay": "Stay as it is",
         "fade": "Fade out"
+      }
+    },
+    "away_action": {
+      "options": {
+        "clock": "Show a clock",
+        "home": "Go to the main page"
+      }
+    },
+    "voice_icons_corner": {
+      "options": {
+        "top_right": "Top right corner",
+        "top_left": "Top left corner",
+        "bottom_right": "Bottom right corner",
+        "bottom_left": "Bottom left corner"
+      }
+    },
+    "tablet_default": {
+      "options": {
+        "auto": "Yes",
+        "no": "No, keep the normal default dashboard"
+      }
+    }
+  },
+  "services": {
+    "message": {
+      "name": "Show a message",
+      "description": "Shows a message card at the top of Panel tablets.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "The text to show."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Optional heading."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "Optional icon, e.g. mdi:washing-machine."
+        },
+        "seconds": {
+          "name": "Show for",
+          "description": "Seconds before it goes away by itself. 0 keeps it until tapped."
+        },
+        "sound": {
+          "name": "Sound",
+          "description": "Play a short chime with it."
+        },
+        "devices": {
+          "name": "Devices",
+          "description": "Panel device names (as in Panel's options) or ids. Leave empty, together with Satellites, for every tablet."
+        },
+        "satellites": {
+          "name": "Satellites",
+          "description": "Show it on the tablets these voice satellites are assigned to."
+        }
+      }
+    },
+    "link_tablets": {
+      "name": "Link tablets",
+      "description": "Asks every VACA tablet to open Panel once, so each one links itself to its satellite again. Panel does this by itself for new tablets."
+    },
+    "show_view": {
+      "name": "Show a view",
+      "description": "Switches Panel tablets to a view.",
+      "fields": {
+        "view": {
+          "name": "View",
+          "description": "The view's path or title, or __home__ for the main page."
+        },
+        "devices": {
+          "name": "Devices",
+          "description": "Panel device names (as in Panel's options) or ids. Leave empty, together with Satellites, for every tablet."
+        },
+        "satellites": {
+          "name": "Satellites",
+          "description": "Switch the tablets these voice satellites are assigned to."
+        }
       }
     }
   }
